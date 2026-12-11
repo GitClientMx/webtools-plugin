@@ -1,27 +1,27 @@
 /*
- * Tekent het icoon (blauwe lynx met een venster met zijpaneel) en schrijft icons/icon{16,32,48,128}.png.
+ * Tekent het icoon (blauw kattenkopje met een venster met zijpaneel) en schrijft icons/icon{16,32,48,128}.png.
  *
  *   node scripts/make-icons.mjs
  *
  * Geen afhankelijkheden: de vormen worden met supersampling gerasterd en met node:zlib als PNG opgeslagen.
- * Dezelfde aanpak als in het project summarize, maar met een andere katachtige: een lynx, herkenbaar aan de
- * zwarte penseeltjes op de oren en de bakkebaarden.
+ * Dezelfde kat als in summarize, favorites en hue-lights-plugin, maar elke extensie heeft een eigen vachtkleur
+ * (wit, zwart, paars, oranje); deze is blauw. Rechtsonder staat een wit venster met een indigo zijpaneel.
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { crc32, deflateSync } from "node:zlib";
 
-const OUTLINE = [22, 32, 96];
-const FUR = [70, 112, 232];
-const FUR_LIGHT = [150, 182, 250];
-const MUZZLE = [226, 236, 255];
-const TUFT = [14, 20, 56];
-const EYE = [255, 205, 56];
+const FUR = [92, 148, 238];
+const FUR_SHADE = [66, 118, 214];
+const RIM = [28, 48, 120];
+const PINK = [244, 172, 190];
+const EYE = [255, 210, 64];
 const PUPIL = [14, 20, 56];
-const NOSE = [240, 150, 170];
+const WHISKER = [226, 236, 255];
 const WINDOW = [255, 255, 255];
-const PANEL = [70, 112, 232];
+const WINDOW_EDGE = [36, 50, 140];
+const PANEL = [70, 84, 214];
 
 /** Tekent het icoon met vormen in eenheidscoördinaten (0–1) en zet het om naar PNG. */
 class IconMaker {
@@ -125,38 +125,36 @@ class IconMaker {
   static shapes() {
 
     const { ellipse, triangle, segment, roundedRect, mirror } = IconMaker;
-    const ear = [[0.1, 0.1], [0.1, 0.52], [0.44, 0.3]];
-    const earInner = [[0.13, 0.17], [0.13, 0.47], [0.38, 0.31]];
-    const ruff = [[0.03, 0.5], [0.17, 0.92], [0.42, 0.8]];
-    const ruffInner = [[0.07, 0.56], [0.19, 0.86], [0.38, 0.78]];
+    const ear = [[0.08, 0.04], [0.1, 0.52], [0.44, 0.26]];
+    const earInner = [[0.11, 0.1], [0.125, 0.48], [0.4, 0.27]];
+    const earPink = [[0.15, 0.18], [0.16, 0.42], [0.33, 0.3]];
 
     return [
-      // Oren met donkere rand, en de zwarte penseeltjes die een lynx herkenbaar maken
-      { color: OUTLINE, contains: triangle(...ear) },
-      { color: OUTLINE, contains: triangle(...ear.map(mirror)) },
+      // Oren: een donkere rand, dan vacht, dan roze
+      { color: RIM, contains: triangle(...ear) },
+      { color: RIM, contains: triangle(...ear.map(mirror)) },
       { color: FUR, contains: triangle(...earInner) },
       { color: FUR, contains: triangle(...earInner.map(mirror)) },
-      { color: TUFT, contains: segment([0.1, 0.12], [0.05, 0.0], 0.07) },
-      { color: TUFT, contains: segment(mirror([0.1, 0.12]), mirror([0.05, 0.0]), 0.07) },
-      // Bakkebaarden onder de kop
-      { color: OUTLINE, contains: triangle(...ruff) },
-      { color: OUTLINE, contains: triangle(...ruff.map(mirror)) },
-      { color: FUR_LIGHT, contains: triangle(...ruffInner) },
-      { color: FUR_LIGHT, contains: triangle(...ruffInner.map(mirror)) },
-      // Kop met rand
-      { color: OUTLINE, contains: ellipse(0.5, 0.58, 0.41, 0.35) },
-      { color: FUR, contains: ellipse(0.5, 0.58, 0.385, 0.325) },
-      // Gele ogen met een smalle pupil, lichte snuit en neus
-      { color: EYE, contains: ellipse(0.35, 0.52, 0.075, 0.06) },
-      { color: EYE, contains: ellipse(0.65, 0.52, 0.075, 0.06) },
-      { color: PUPIL, minSize: 32, contains: ellipse(0.35, 0.52, 0.018, 0.055) },
-      { color: PUPIL, minSize: 32, contains: ellipse(0.65, 0.52, 0.018, 0.055) },
-      { color: MUZZLE, contains: ellipse(0.5, 0.7, 0.17, 0.12) },
-      { color: NOSE, contains: triangle([0.45, 0.65], [0.55, 0.65], [0.5, 0.71]) },
-      // Venster rechtsonder met een zijpaneel aan de rechterkant: donkere rand, wit venster, blauw paneel
-      { color: OUTLINE, contains: roundedRect(0.52, 0.5, 0.98, 0.98, 0.08) },
-      { color: WINDOW, contains: roundedRect(0.555, 0.535, 0.945, 0.945, 0.055) },
-      { color: PANEL, contains: roundedRect(0.75, 0.535, 0.945, 0.945, 0.055) },
+      { color: PINK, contains: triangle(...earPink) },
+      { color: PINK, contains: triangle(...earPink.map(mirror)) },
+      // Kop met rand, en een donkerdere schaduw onderin voor wat diepte
+      { color: RIM, contains: ellipse(0.5, 0.6, 0.42, 0.36) },
+      { color: FUR_SHADE, contains: ellipse(0.5, 0.6, 0.395, 0.335) },
+      { color: FUR, contains: ellipse(0.5, 0.575, 0.38, 0.305) },
+      // Gele ogen met een smalle pupil, neus en lichte snorharen
+      { color: EYE, contains: ellipse(0.34, 0.56, 0.07, 0.09) },
+      { color: EYE, contains: ellipse(0.66, 0.56, 0.07, 0.09) },
+      { color: PUPIL, minSize: 32, contains: ellipse(0.34, 0.56, 0.02, 0.075) },
+      { color: PUPIL, minSize: 32, contains: ellipse(0.66, 0.56, 0.02, 0.075) },
+      { color: PINK, contains: triangle([0.45, 0.67], [0.55, 0.67], [0.5, 0.73]) },
+      { color: WHISKER, minSize: 32, contains: segment([0.14, 0.7], [0.36, 0.7], 0.025) },
+      { color: WHISKER, minSize: 32, contains: segment([0.16, 0.78], [0.37, 0.74], 0.025) },
+      { color: WHISKER, minSize: 32, contains: segment(mirror([0.14, 0.7]), mirror([0.36, 0.7]), 0.025) },
+      { color: WHISKER, minSize: 32, contains: segment(mirror([0.16, 0.78]), mirror([0.37, 0.74]), 0.025) },
+      // Venster rechtsonder: donkere rand, wit vlak en rechts een indigo zijpaneel
+      { color: WINDOW_EDGE, contains: roundedRect(0.54, 0.5, 0.97, 0.97, 0.08) },
+      { color: WINDOW, contains: roundedRect(0.575, 0.535, 0.935, 0.935, 0.055) },
+      { color: PANEL, contains: roundedRect(0.75, 0.535, 0.935, 0.935, 0.055) },
     ];
   }
 

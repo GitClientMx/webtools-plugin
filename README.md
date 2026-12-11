@@ -22,7 +22,7 @@ Volgt zodra er een eerste versie is.
 
 ## Ontwikkeling
 
-Het icoon (een blauwe lynx met een venster met zijpaneel) wordt getekend door een script zonder afhankelijkheden. Na een wijziging aan het ontwerp maak je de PNG's in `icons/` opnieuw met:
+Het icoon (dezelfde kat als in de andere extensies, hier in het blauw, met een venster met zijpaneel) wordt getekend door een script zonder afhankelijkheden. Na een wijziging aan het ontwerp maak je de PNG's in `icons/` opnieuw met:
 
 ```
 node scripts/make-icons.mjs
