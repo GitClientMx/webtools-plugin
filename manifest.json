@@ -3,7 +3,8 @@
   "name": "webtools-plugin",
   "version": "0.2.0",
   "description": "Een knop in de werkbalk die een zijpaneel opent, waarmee je linealen op de pagina zet om te meten.",
-  "permissions": ["sidePanel", "activeTab", "scripting"],
+  "permissions": ["sidePanel", "scripting"],
+  "host_permissions": ["http://*/*", "https://*/*"],
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",

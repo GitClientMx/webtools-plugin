@@ -11,7 +11,8 @@ async function toggleRulers() {
     status.textContent = injection.result ? 'De linealen staan aan.' : 'De linealen staan uit.';
   } catch (error) {
     // Dit gebeurt op pagina's waar extensies niet mogen komen (zoals edge://) of als er geen toegang is tot dit tabblad.
-    status.textContent = 'Hier kunnen geen linealen getekend worden. Open een gewone webpagina en probeer het opnieuw.';
+    // De echte melding staat erbij, zodat duidelijk is wat er misgaat.
+    status.textContent = `Hier kunnen geen linealen getekend worden. Open een gewone webpagina en probeer het opnieuw. (${error.message})`;
     console.error('Linealen aan- of uitzetten mislukt:', error);
   }
 }
