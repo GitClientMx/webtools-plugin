@@ -9,7 +9,7 @@ Een Chrome-extensie (Manifest V3) voor Microsoft Edge met een knop die een zijpa
 - Een knop in de werkbalk van de browser.
 - Een klik op de knop opent een sidepanel.
 - In het sidepanel zet je met **Linealen aan/uit** een horizontale en een verticale lineaal op de actieve pagina. De schaal staat in CSS-pixels en loopt mee met het scrollen: de getallen zijn posities op de pagina, vanaf de linkerbovenhoek van het document. Een label toont de positie van de muis. Scrolt een webapp in een eigen vak (een element met een eigen scrollbalk dat minstens 40% van het venster beslaat), dan volgt de schaal dat vak en tellen de getallen vanaf de linkerbovenhoek van het vak. Kleinere scrollende delen, zoals een zijbalk, worden niet gevolgd.
-- Met **Meten aan/uit** (alleen als de linealen aan staan) meet je een afstand: sleep op de pagina van punt A naar punt B. De lijn blijft op dezelfde plek op de pagina staan als je scrolt, en het zijpaneel toont de breedte, de hoogte en de afstand in een rechte lijn, in CSS-pixels. Esc zet het meten uit. Het scrollwiel blijft werken tijdens het meten.
+- Met **Meten aan/uit** (alleen als de linealen aan staan) meet je een afstand: sleep op de pagina van punt A naar punt B. Het gebied tussen de twee punten wordt blauw gemarkeerd. De lijn en het vlak blijven op dezelfde plek op de pagina staan als je scrolt, en het zijpaneel toont de breedte, de hoogte en de afstand in een rechte lijn, in CSS-pixels. Esc zet het meten uit. Het scrollwiel blijft werken tijdens het meten.
 
 ## Installatie
 

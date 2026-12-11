@@ -41,6 +41,7 @@
     </style>
     <div id="catcher"></div>
     <svg id="measure">
+      <rect id="area" fill="#4654d6" fill-opacity="0.25" stroke="#4654d6" stroke-width="1"></rect>
       <line id="line" stroke="#e5322d" stroke-width="1.5"></line>
       <circle id="dotA" r="4" fill="#e5322d" stroke="#fff" stroke-width="1.5"></circle>
       <circle id="dotB" r="4" fill="#e5322d" stroke="#fff" stroke-width="1.5"></circle>
@@ -55,6 +56,7 @@
 
   const catcher = root.getElementById('catcher');
   const measureSvg = root.getElementById('measure');
+  const area = root.getElementById('area');
   const line = root.getElementById('line');
   const dotA = root.getElementById('dotA');
   const dotB = root.getElementById('dotB');
@@ -96,11 +98,11 @@
 
       const style = getComputedStyle(element);
       const rect = element.getBoundingClientRect();
-      const area = rect.width * rect.height;
+      const size = rect.width * rect.height;
 
-      if (/auto|scroll|overlay/.test(style.overflowX + style.overflowY) && area > bestArea && isMainArea(element)) {
+      if (/auto|scroll|overlay/.test(style.overflowX + style.overflowY) && size > bestArea && isMainArea(element)) {
         best = element;
-        bestArea = area;
+        bestArea = size;
       }
     }
 
@@ -202,6 +204,11 @@
     const a = toView(start);
     const b = toView(end);
 
+    // Het blauwe vlak is het gebied tussen A en B, ongeacht in welke richting je sleept.
+    area.setAttribute('x', Math.min(a.x, b.x));
+    area.setAttribute('y', Math.min(a.y, b.y));
+    area.setAttribute('width', Math.abs(b.x - a.x));
+    area.setAttribute('height', Math.abs(b.y - a.y));
     line.setAttribute('x1', a.x);
     line.setAttribute('y1', a.y);
     line.setAttribute('x2', b.x);
