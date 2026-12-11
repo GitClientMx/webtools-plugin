@@ -11,7 +11,7 @@
     return false;
   }
 
-  // De schaal loopt vanaf de linkerbovenhoek van het zichtbare venster, in CSS-pixels.
+  // De schaal toont positie op de pagina in CSS-pixels: de linealen blijven op hun plek, de getallen lopen mee met het scrollen.
   const host = document.createElement('div');
   host.style.cssText = 'all: initial; position: fixed; inset: 0; z-index: 2147483647; pointer-events: none;';
 
@@ -42,7 +42,12 @@
   const markY = root.getElementById('markY');
   const readout = root.getElementById('readout');
 
-  const drawRuler = (canvas, length, horizontal) => {
+  // Laatste muispositie in het venster; nodig om het label bij te werken als de pagina scrolt zonder dat de muis beweegt.
+  let pointer = null;
+  let frame = 0;
+
+  // `offset` is de scrollpositie: het getal bij de rand van de lineaal is dus de positie op de pagina, niet in het venster.
+  const drawRuler = (canvas, length, offset, horizontal) => {
     const ratio = window.devicePixelRatio || 1;
     const width = horizontal ? length : SIZE;
     const height = horizontal ? SIZE : length;
@@ -63,26 +68,27 @@
     ctx.lineWidth = 1;
     ctx.beginPath();
 
-    for (let p = 0; p < length; p += 10) {
-      const tick = p % 100 === 0 ? SIZE : p % 50 === 0 ? 14 : 8;
+    for (let value = Math.floor(offset / 10) * 10; value <= offset + length; value += 10) {
+      const position = Math.round(value - offset) + 0.5;
+      const tick = value % 100 === 0 ? SIZE : value % 50 === 0 ? 14 : 8;
 
       if (horizontal) {
-        ctx.moveTo(p + 0.5, SIZE);
-        ctx.lineTo(p + 0.5, SIZE - tick);
+        ctx.moveTo(position, SIZE);
+        ctx.lineTo(position, SIZE - tick);
       } else {
-        ctx.moveTo(SIZE, p + 0.5);
-        ctx.lineTo(SIZE - tick, p + 0.5);
+        ctx.moveTo(SIZE, position);
+        ctx.lineTo(SIZE - tick, position);
       }
 
-      if (p % 100 === 0 && p > 0) {
+      if (value % 100 === 0 && value > 0) {
         if (horizontal) {
-          ctx.fillText(String(p), p + 3, 2);
+          ctx.fillText(String(value), position + 2.5, 2);
         } else {
           // Het getal loopt langs de lineaal naar beneden, zodat het niet over de volgende streep valt.
           ctx.save();
-          ctx.translate(SIZE - 12, p + 3);
+          ctx.translate(SIZE - 12, position + 2.5);
           ctx.rotate(Math.PI / 2);
-          ctx.fillText(String(p), 0, 0);
+          ctx.fillText(String(value), 0, 0);
           ctx.restore();
         }
       }
@@ -93,28 +99,53 @@
   };
 
   const draw = () => {
-    drawRuler(topCanvas, document.documentElement.clientWidth, true);
-    drawRuler(leftCanvas, document.documentElement.clientHeight, false);
+    drawRuler(topCanvas, document.documentElement.clientWidth, window.scrollX, true);
+    drawRuler(leftCanvas, document.documentElement.clientHeight, window.scrollY, false);
   };
 
-  // De markeringen volgen de muis op de linealen; de pagina zelf blijft bruikbaar.
-  const onMove = (event) => {
+  // De markeringen staan op de muispositie in het venster; het label toont de bijbehorende positie op de pagina.
+  const showPointer = () => {
+    if (!pointer) {
+      return;
+    }
+
     markX.style.display = 'block';
     markY.style.display = 'block';
     readout.style.display = 'block';
-    markX.style.left = `${event.clientX}px`;
-    markY.style.top = `${event.clientY}px`;
-    readout.textContent = `X ${event.clientX} · Y ${event.clientY}`;
+    markX.style.left = `${pointer.x}px`;
+    markY.style.top = `${pointer.y}px`;
+    readout.textContent = `X ${Math.round(pointer.x + window.scrollX)} · Y ${Math.round(pointer.y + window.scrollY)}`;
+  };
+
+  const onMove = (event) => {
+    pointer = { x: event.clientX, y: event.clientY };
+    showPointer();
   };
 
   const onLeave = () => {
+    pointer = null;
     markX.style.display = 'none';
     markY.style.display = 'none';
     readout.style.display = 'none';
   };
 
+  // Hertekenen hoogstens één keer per beeld, ook als de browser meer scroll-events stuurt.
+  const onScroll = () => {
+    if (frame) {
+      return;
+    }
+
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      draw();
+      showPointer();
+    });
+  };
+
   const remove = () => {
+    cancelAnimationFrame(frame);
     window.removeEventListener('resize', draw);
+    window.removeEventListener('scroll', onScroll);
     window.removeEventListener('mousemove', onMove, true);
     document.documentElement.removeEventListener('mouseleave', onLeave);
     host.remove();
@@ -124,6 +155,7 @@
   document.documentElement.appendChild(host);
   draw();
   window.addEventListener('resize', draw);
+  window.addEventListener('scroll', onScroll);
   window.addEventListener('mousemove', onMove, true);
   document.documentElement.addEventListener('mouseleave', onLeave);
   window[KEY] = { remove };

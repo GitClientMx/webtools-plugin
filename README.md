@@ -8,7 +8,7 @@ Een Chrome-extensie (Manifest V3) voor Microsoft Edge met een knop die een zijpa
 
 - Een knop in de werkbalk van de browser.
 - Een klik op de knop opent een sidepanel.
-- In het sidepanel zet je met **Linealen aan/uit** een horizontale en een verticale lineaal op de actieve pagina. De schaal staat in CSS-pixels, vanaf de linkerbovenhoek van het zichtbare venster, en een label toont de positie van de muis.
+- In het sidepanel zet je met **Linealen aan/uit** een horizontale en een verticale lineaal op de actieve pagina. De schaal staat in CSS-pixels en loopt mee met het scrollen van de pagina: de getallen zijn posities op de pagina, vanaf de linkerbovenhoek van het document. Een label toont de positie van de muis op de pagina. Scrollt een pagina in een eigen deelvenster (een element met een eigen scrollbalk), dan loopt de schaal daar niet mee.
 
 ## Installatie
 
