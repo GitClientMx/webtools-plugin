@@ -4,9 +4,8 @@ const status = document.getElementById('status');
 const result = document.getElementById('result');
 const widthValue = document.getElementById('width');
 const heightValue = document.getElementById('height');
-const distanceValue = document.getElementById('distance');
 
-const MEASURING = 'Meten staat aan: sleep over de pagina om een afstand te meten. Esc zet het uit.';
+const MEASURING = 'Meten staat aan: sleep over de pagina om een gebied te meten. Esc zet het uit.';
 const NOT_MEASURING = 'Meten staat uit.';
 
 // Geeft het actieve tabblad van het venster waarin dit zijpaneel openstaat.
@@ -65,7 +64,6 @@ chrome.runtime.onMessage.addListener((message) => {
   if (message.type === 'webtools-measure') {
     widthValue.textContent = `${message.width} px`;
     heightValue.textContent = `${message.height} px`;
-    distanceValue.textContent = `${message.distance.toFixed(1)} px`;
     result.hidden = false;
   } else if (message.type === 'webtools-measure-state') {
     status.textContent = message.active ? MEASURING : NOT_MEASURING;

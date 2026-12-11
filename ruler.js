@@ -1,6 +1,6 @@
 // Wordt in de actieve pagina geïnjecteerd: zet de linealen aan, of uit als ze er al staan.
 // De waarde van de laatste expressie (true = aan) komt terug bij chrome.scripting.executeScript.
-// Via window.__webtoolsRulers.toggleMeasure() zet het zijpaneel het meten van een afstand aan of uit.
+// Via window.__webtoolsRulers.toggleMeasure() zet het zijpaneel het meten van een gebied aan of uit.
 (() => {
   const KEY = '__webtoolsRulers';
   const SIZE = 24;
@@ -185,13 +185,11 @@
     return { x: point.x - offset.x, y: point.y - offset.y };
   };
 
-  // De afmetingen van de meting: breedte, hoogte en de afstand in een rechte lijn, in CSS-pixels.
-  const measurement = () => {
-    const width = Math.abs(end.x - start.x);
-    const height = Math.abs(end.y - start.y);
-
-    return { width: Math.round(width), height: Math.round(height), distance: Math.round(Math.hypot(width, height) * 10) / 10 };
-  };
+  // De afmetingen van het gemeten gebied: breedte en hoogte in CSS-pixels.
+  const measurement = () => ({
+    width: Math.round(Math.abs(end.x - start.x)),
+    height: Math.round(Math.abs(end.y - start.y)),
+  });
 
   const drawMeasure = () => {
     if (!start || !end) {
@@ -218,7 +216,9 @@
     dotB.setAttribute('cx', b.x);
     dotB.setAttribute('cy', b.y);
     measureSvg.style.display = 'block';
-    measureLabel.textContent = `${measurement().distance} px`;
+    const size = measurement();
+
+    measureLabel.textContent = `${size.width} × ${size.height} px`;
     measureLabel.style.left = `${(a.x + b.x) / 2 + 8}px`;
     measureLabel.style.top = `${(a.y + b.y) / 2 + 8}px`;
     measureLabel.style.display = 'block';
