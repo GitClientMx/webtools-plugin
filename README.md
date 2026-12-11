@@ -2,12 +2,13 @@
 
 Een Chrome-extensie (Manifest V3) voor Microsoft Edge met een knop die een zijpaneel (sidepanel) opent.
 
-> Status: in ontwikkeling. Het zijpaneel is voorlopig nog leeg.
+> Status: in ontwikkeling.
 
 ## Functionaliteit
 
 - Een knop in de werkbalk van de browser.
 - Een klik op de knop opent een sidepanel.
+- In het sidepanel zet je met **Linealen aan/uit** een horizontale en een verticale lineaal op de actieve pagina. De schaal staat in CSS-pixels, vanaf de linkerbovenhoek van het zichtbare venster, en een label toont de positie van de muis.
 
 ## Installatie
 
