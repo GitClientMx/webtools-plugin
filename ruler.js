@@ -6,6 +6,10 @@
   const SIZE = 24;
   // Een scrollend vak telt pas als hoofdgebied als het minstens dit deel van het venster beslaat (dus geen smalle zijbalk).
   const MIN_COVER = 0.4;
+  // Hulplijnen: kleur, en hoe dicht bij een bestaande lijn (in pixels) een toetsdruk die lijn weghaalt in plaats van een nieuwe te maken.
+  const GUIDE_COLOR = '#d81b9a';
+  const GUIDE_GRAB = 4;
+  const SVG_NS = 'http://www.w3.org/2000/svg';
   const existing = window[KEY];
 
   if (existing) {
@@ -22,9 +26,10 @@
   root.innerHTML = `
     <style>
       canvas, div, svg { position: absolute; }
-      #catcher { inset: 0; cursor: crosshair; pointer-events: none; }
+      #catcher { inset: 0; cursor: crosshair; pointer-events: none; user-select: none; }
       #catcher.on { pointer-events: auto; }
-      #measure { inset: 0; width: 100%; height: 100%; pointer-events: none; display: none; }
+      #measure, #guides { inset: 0; width: 100%; height: 100%; pointer-events: none; }
+      #measure { display: none; }
       #top { left: 0; top: 0; }
       #left { left: 0; top: 0; }
       #corner { left: 0; top: 0; width: ${SIZE}px; height: ${SIZE}px; background: #4654d6; }
@@ -46,6 +51,7 @@
       <circle id="dotA" r="4" fill="#e5322d" stroke="#fff" stroke-width="1.5"></circle>
       <circle id="dotB" r="4" fill="#e5322d" stroke="#fff" stroke-width="1.5"></circle>
     </svg>
+    <svg id="guides"></svg>
     <canvas id="top"></canvas>
     <canvas id="left"></canvas>
     <div id="corner"></div>
@@ -56,6 +62,7 @@
 
   const catcher = root.getElementById('catcher');
   const measureSvg = root.getElementById('measure');
+  const guidesSvg = root.getElementById('guides');
   const area = root.getElementById('area');
   const line = root.getElementById('line');
   const dotA = root.getElementById('dotA');
@@ -79,6 +86,9 @@
   let dragging = false;
   let start = null;
   let end = null;
+
+  // De hulplijnen: `axis` is 'y' voor een horizontale lijn en 'x' voor een verticale; `value` is de positie op de pagina.
+  let guides = [];
 
   const isMainArea = (element) => {
     const rect = element.getBoundingClientRect();
@@ -224,11 +234,51 @@
     measureLabel.style.display = 'block';
   };
 
+  // Tekent de hulplijnen opnieuw: een lijn over het hele venster en de positie in pixels bij de lineaal. Lijnen buiten beeld slaan we over.
+  const drawGuides = () => {
+    const offset = offsets();
+    const width = document.documentElement.clientWidth;
+    const height = document.documentElement.clientHeight;
+
+    guidesSvg.replaceChildren();
+
+    for (const guide of guides) {
+      const horizontal = guide.axis === 'y';
+      const position = guide.value - (horizontal ? offset.y : offset.x);
+
+      if (position < 0 || position > (horizontal ? height : width)) {
+        continue;
+      }
+
+      const guideLine = document.createElementNS(SVG_NS, 'line');
+      guideLine.setAttribute('x1', horizontal ? 0 : position);
+      guideLine.setAttribute('y1', horizontal ? position : 0);
+      guideLine.setAttribute('x2', horizontal ? width : position);
+      guideLine.setAttribute('y2', horizontal ? position : height);
+      guideLine.setAttribute('stroke', GUIDE_COLOR);
+      guideLine.setAttribute('stroke-width', '1');
+
+      // Een witte rand om het getal houdt het leesbaar op elke achtergrond.
+      const label = document.createElementNS(SVG_NS, 'text');
+      label.textContent = String(guide.value);
+      label.setAttribute('x', horizontal ? SIZE + 4 : position + 4);
+      label.setAttribute('y', horizontal ? position - 3 : SIZE + 14);
+      label.setAttribute('fill', GUIDE_COLOR);
+      label.setAttribute('stroke', '#fff');
+      label.setAttribute('stroke-width', '3');
+      label.setAttribute('paint-order', 'stroke');
+      label.setAttribute('font-family', 'system-ui, sans-serif');
+      label.setAttribute('font-size', '11');
+      guidesSvg.append(guideLine, label);
+    }
+  };
+
   const draw = () => {
     const offset = offsets();
 
     drawRuler(topCanvas, document.documentElement.clientWidth, offset.x, true);
     drawRuler(leftCanvas, document.documentElement.clientHeight, offset.y, false);
+    drawGuides();
     drawMeasure();
   };
 
@@ -295,7 +345,7 @@
       return;
     }
 
-    event.preventDefault();
+    // Geen preventDefault: de pagina moet de toetsenbordfocus krijgen, anders komen H, V en C niet bij het script aan.
     start = toPage(event.clientX, event.clientY);
     end = { ...start };
     dragging = true;
@@ -307,10 +357,52 @@
     dragging = false;
   };
 
+  // Zet een hulplijn op de muispositie, of haalt de lijn weg als er al een binnen GUIDE_GRAB pixels staat.
+  const toggleGuide = (axis) => {
+    const offset = offsets();
+    const value = Math.round(axis === 'y' ? pointer.y + offset.y : pointer.x + offset.x);
+    const near = guides.findIndex((guide) => guide.axis === axis && Math.abs(guide.value - value) <= GUIDE_GRAB);
+
+    if (near >= 0) {
+      guides.splice(near, 1);
+    } else {
+      guides.push({ axis, value });
+    }
+  };
+
+  // Tijdens het typen in een invoerveld zijn H, V en C gewone letters.
+  const isTyping = (event) => {
+    const target = event.composedPath()[0];
+
+    return target instanceof Element && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+  };
+
+  // Esc zet het meten uit; H en V zetten een horizontale of verticale hulplijn op de muispositie; C wist alle hulplijnen.
   const onKey = (event) => {
     if (measuring && event.key === 'Escape') {
       setMeasure(false);
+
+      return;
     }
+
+    if (event.ctrlKey || event.altKey || event.metaKey || event.repeat || isTyping(event)) {
+      return;
+    }
+
+    const key = event.key.toLowerCase();
+
+    if (key === 'c' && guides.length > 0) {
+      guides = [];
+    } else if ((key === 'h' || key === 'v') && pointer) {
+      toggleGuide(key === 'h' ? 'y' : 'x');
+    } else {
+      return;
+    }
+
+    // De toets is voor de hulplijnen; de pagina hoeft er niets mee te doen.
+    event.preventDefault();
+    event.stopPropagation();
+    drawGuides();
   };
 
   // De meetlaag vangt alle muisacties op; het scrollwiel geven we door aan het vak eronder, anders kun je niet meer scrollen.
