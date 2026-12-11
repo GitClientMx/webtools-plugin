@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "webtools-plugin",
+  "version": "0.1.0",
+  "description": "Een knop in de werkbalk die een zijpaneel opent.",
+  "permissions": ["sidePanel"],
+  "action": {
+    "default_title": "Open zijpaneel"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  }
+}
