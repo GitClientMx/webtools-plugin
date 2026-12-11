@@ -20,6 +20,14 @@ Een Chrome-extensie (Manifest V3) voor Microsoft Edge met een knop die een zijpa
 
 Volgt zodra er een eerste versie is.
 
+## Ontwikkeling
+
+Het icoon (een blauwe lynx met een venster met zijpaneel) wordt getekend door een script zonder afhankelijkheden. Na een wijziging aan het ontwerp maak je de PNG's in `icons/` opnieuw met:
+
+```
+node scripts/make-icons.mjs
+```
+
 ## Licentie
 
 Dit project valt onder de [MIT-licentie](LICENSE).
