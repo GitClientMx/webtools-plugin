@@ -3,6 +3,8 @@
 (() => {
   const KEY = '__webtoolsRulers';
   const SIZE = 24;
+  // Een scrollend vak telt pas als hoofdgebied als het minstens dit deel van het venster beslaat (dus geen smalle zijbalk).
+  const MIN_COVER = 0.4;
   const existing = window[KEY];
 
   if (existing) {
@@ -45,6 +47,49 @@
   // Laatste muispositie in het venster; nodig om het label bij te werken als de pagina scrolt zonder dat de muis beweegt.
   let pointer = null;
   let frame = 0;
+
+  // Webapps en dashboards scrollen vaak in een eigen vak en laten window.scrollY op 0 staan; dan volgt de schaal dat vak.
+  let scroller = null;
+
+  const isMainArea = (element) => {
+    const rect = element.getBoundingClientRect();
+    const viewport = document.documentElement.clientWidth * document.documentElement.clientHeight;
+
+    return rect.width * rect.height >= viewport * MIN_COVER;
+  };
+
+  const findScroller = () => {
+    let best = null;
+    let bestArea = 0;
+
+    for (const element of document.querySelectorAll('body *')) {
+      if (element.scrollHeight <= element.clientHeight + 1 && element.scrollWidth <= element.clientWidth + 1) {
+        continue;
+      }
+
+      const style = getComputedStyle(element);
+      const rect = element.getBoundingClientRect();
+      const area = rect.width * rect.height;
+
+      if (/auto|scroll|overlay/.test(style.overflowX + style.overflowY) && area > bestArea && isMainArea(element)) {
+        best = element;
+        bestArea = area;
+      }
+    }
+
+    return best;
+  };
+
+  // Het getal bij een rand van de lineaal is de positie in het gevolgde vak, of op de pagina als het document zelf scrolt.
+  const offsets = () => {
+    if (scroller && scroller.isConnected) {
+      const rect = scroller.getBoundingClientRect();
+
+      return { x: scroller.scrollLeft - rect.left, y: scroller.scrollTop - rect.top };
+    }
+
+    return { x: window.scrollX, y: window.scrollY };
+  };
 
   // `offset` is de scrollpositie: het getal bij de rand van de lineaal is dus de positie op de pagina, niet in het venster.
   const drawRuler = (canvas, length, offset, horizontal) => {
@@ -99,8 +144,10 @@
   };
 
   const draw = () => {
-    drawRuler(topCanvas, document.documentElement.clientWidth, window.scrollX, true);
-    drawRuler(leftCanvas, document.documentElement.clientHeight, window.scrollY, false);
+    const offset = offsets();
+
+    drawRuler(topCanvas, document.documentElement.clientWidth, offset.x, true);
+    drawRuler(leftCanvas, document.documentElement.clientHeight, offset.y, false);
   };
 
   // De markeringen staan op de muispositie in het venster; het label toont de bijbehorende positie op de pagina.
@@ -109,12 +156,14 @@
       return;
     }
 
+    const offset = offsets();
+
     markX.style.display = 'block';
     markY.style.display = 'block';
     readout.style.display = 'block';
     markX.style.left = `${pointer.x}px`;
     markY.style.top = `${pointer.y}px`;
-    readout.textContent = `X ${Math.round(pointer.x + window.scrollX)} · Y ${Math.round(pointer.y + window.scrollY)}`;
+    readout.textContent = `X ${Math.round(pointer.x + offset.x)} · Y ${Math.round(pointer.y + offset.y)}`;
   };
 
   const onMove = (event) => {
@@ -130,7 +179,17 @@
   };
 
   // Hertekenen hoogstens één keer per beeld, ook als de browser meer scroll-events stuurt.
-  const onScroll = () => {
+  // Scroll-events bubbelen niet, dus luisteren we in de capture-fase op het document: zo horen we ook scrollende vakken.
+  // Het laatst gescrollde grote vak (of het document zelf) is het gebied dat de schaal volgt.
+  const onScroll = (event) => {
+    const target = event.target;
+
+    if (target === document || target === document.documentElement || target === document.body) {
+      scroller = null;
+    } else if (target instanceof Element && isMainArea(target)) {
+      scroller = target;
+    }
+
     if (frame) {
       return;
     }
@@ -145,17 +204,18 @@
   const remove = () => {
     cancelAnimationFrame(frame);
     window.removeEventListener('resize', draw);
-    window.removeEventListener('scroll', onScroll);
+    document.removeEventListener('scroll', onScroll, true);
     window.removeEventListener('mousemove', onMove, true);
     document.documentElement.removeEventListener('mouseleave', onLeave);
     host.remove();
     delete window[KEY];
   };
 
+  scroller = findScroller();
   document.documentElement.appendChild(host);
   draw();
   window.addEventListener('resize', draw);
-  window.addEventListener('scroll', onScroll);
+  document.addEventListener('scroll', onScroll, true);
   window.addEventListener('mousemove', onMove, true);
   document.documentElement.addEventListener('mouseleave', onLeave);
   window[KEY] = { remove };
