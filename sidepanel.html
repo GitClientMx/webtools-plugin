@@ -9,12 +9,24 @@
     h1 { font-size: 18px; margin: 0 0 12px; }
     button { font: inherit; padding: 6px 12px; cursor: pointer; }
     #status { margin-top: 12px; color: #444; }
+    #result { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 12px 0 0; }
+    #result dt { color: #444; }
+    #result dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
   </style>
 </head>
 <body>
   <h1>webtools-plugin</h1>
   <button id="toggle" type="button">Linealen aan/uit</button>
-  <p id="status">De linealen worden getekend op de actieve pagina.</p>
+  <button id="measure" type="button">Meten aan/uit</button>
+  <p id="status">De linealen worden getekend op de actieve pagina. Zet daarna het meten aan en sleep over de pagina.</p>
+  <dl id="result" hidden>
+    <dt>Breedte</dt>
+    <dd id="width">–</dd>
+    <dt>Hoogte</dt>
+    <dd id="height">–</dd>
+    <dt>Afstand</dt>
+    <dd id="distance">–</dd>
+  </dl>
   <script src="sidepanel.js"></script>
 </body>
 </html>
