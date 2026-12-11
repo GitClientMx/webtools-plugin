@@ -70,5 +70,32 @@ chrome.runtime.onMessage.addListener((message) => {
   }
 });
 
+// Na een klik op een knop staat de toetsenbordfocus in het paneel. H, V en C (hulplijnen) geven we daarom door aan de pagina,
+// die zelf onthoudt waar de muis stond.
+async function forwardGuideKey(key) {
+
+  try {
+    const tab = await activeTab();
+
+    await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: (guideKey) => window.__webtoolsRulers?.guideKey(guideKey),
+      args: [key],
+    });
+  } catch (error) {
+    console.error('Hulplijn-toets doorgeven mislukt:', error);
+  }
+}
+
+document.addEventListener('keydown', (event) => {
+  const key = event.key.toLowerCase();
+
+  if (event.ctrlKey || event.altKey || event.metaKey || event.repeat || !['h', 'v', 'c'].includes(key)) {
+    return;
+  }
+
+  forwardGuideKey(key);
+});
+
 rulersButton.addEventListener('click', toggleRulers);
 measureButton.addEventListener('click', toggleMeasure);

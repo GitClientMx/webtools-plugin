@@ -377,7 +377,24 @@
     return target instanceof Element && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
   };
 
-  // Esc zet het meten uit; H en V zetten een horizontale of verticale hulplijn op de muispositie; C wist alle hulplijnen.
+  // Voert een toets voor de hulplijnen uit: H en V zetten een horizontale of verticale lijn op de muispositie, C wist ze allemaal.
+  // Geeft terug of er iets gebeurde. Het zijpaneel roept dit ook aan, want na een klik op een knop daar staat de toetsenbordfocus
+  // in het paneel en komen de toetsen niet bij de pagina aan.
+  const guideKey = (key) => {
+    if (key === 'c' && guides.length > 0) {
+      guides = [];
+    } else if ((key === 'h' || key === 'v') && pointer) {
+      toggleGuide(key === 'h' ? 'y' : 'x');
+    } else {
+      return false;
+    }
+
+    drawGuides();
+
+    return true;
+  };
+
+  // Esc zet het meten uit; de andere toetsen zijn voor de hulplijnen.
   const onKey = (event) => {
     if (measuring && event.key === 'Escape') {
       setMeasure(false);
@@ -389,20 +406,11 @@
       return;
     }
 
-    const key = event.key.toLowerCase();
-
-    if (key === 'c' && guides.length > 0) {
-      guides = [];
-    } else if ((key === 'h' || key === 'v') && pointer) {
-      toggleGuide(key === 'h' ? 'y' : 'x');
-    } else {
-      return;
+    // De toets is dan voor de hulplijnen; de pagina hoeft er niets mee te doen.
+    if (guideKey(event.key.toLowerCase())) {
+      event.preventDefault();
+      event.stopPropagation();
     }
-
-    // De toets is voor de hulplijnen; de pagina hoeft er niets mee te doen.
-    event.preventDefault();
-    event.stopPropagation();
-    drawGuides();
   };
 
   // De meetlaag vangt alle muisacties op; het scrollwiel geven we door aan het vak eronder, anders kun je niet meer scrollen.
@@ -491,7 +499,7 @@
   window.addEventListener('mouseup', onUp, true);
   window.addEventListener('keydown', onKey, true);
   document.documentElement.addEventListener('mouseleave', onLeave);
-  window[KEY] = { remove, toggleMeasure };
+  window[KEY] = { remove, toggleMeasure, guideKey };
 
   return true;
 })();
