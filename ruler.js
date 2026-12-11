@@ -51,10 +51,10 @@
       <circle id="dotA" r="4" fill="#e5322d" stroke="#fff" stroke-width="1.5"></circle>
       <circle id="dotB" r="4" fill="#e5322d" stroke="#fff" stroke-width="1.5"></circle>
     </svg>
-    <svg id="guides"></svg>
     <canvas id="top"></canvas>
     <canvas id="left"></canvas>
     <div id="corner"></div>
+    <svg id="guides"></svg>
     <div id="markX"></div>
     <div id="markY"></div>
     <div id="readout"></div>
