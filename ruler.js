@@ -205,11 +205,14 @@
     return { x: point.x - offset.x, y: point.y - offset.y };
   };
 
-  // De afmetingen van het gemeten gebied: breedte en hoogte in CSS-pixels.
-  const measurement = () => ({
-    width: Math.round(Math.abs(end.x - start.x)),
-    height: Math.round(Math.abs(end.y - start.y)),
-  });
+  // De meting in hele CSS-pixels: begin- en eindpunt, en de breedte en hoogte daartussen. Die rekenen we uit de afgeronde punten,
+  // zodat de getallen in het zijpaneel altijd op elkaar aansluiten.
+  const measurement = () => {
+    const from = { x: Math.round(start.x), y: Math.round(start.y) };
+    const to = { x: Math.round(end.x), y: Math.round(end.y) };
+
+    return { from, to, width: Math.abs(to.x - from.x), height: Math.abs(to.y - from.y) };
+  };
 
   const drawMeasure = () => {
     if (!start || !end) {
@@ -358,6 +361,10 @@
     draw();
     showPointer();
     send({ type: 'webtools-guides' });
+
+    if (start && end) {
+      send({ type: 'webtools-measure', ...measurement() });
+    }
   };
 
   const onMove = (event) => {

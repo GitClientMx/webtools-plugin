@@ -4,6 +4,8 @@ const status = document.getElementById('status');
 const result = document.getElementById('result');
 const widthValue = document.getElementById('width');
 const heightValue = document.getElementById('height');
+const fromValue = document.getElementById('from');
+const toValue = document.getElementById('to');
 const versionLabel = document.getElementById('version');
 const followBox = document.getElementById('follow');
 const guideList = document.getElementById('guideList');
@@ -228,6 +230,8 @@ async function forwardGuideKey(key) {
 // De pagina meldt de meting terwijl je sleept, en of het meten aan of uit staat (bijvoorbeeld na Esc of als de linealen uitgaan).
 chrome.runtime.onMessage.addListener((message) => {
   if (message.type === 'webtools-measure') {
+    fromValue.textContent = `X ${message.from.x} · Y ${message.from.y}`;
+    toValue.textContent = `X ${message.to.x} · Y ${message.to.y}`;
     widthValue.textContent = `${message.width} px`;
     heightValue.textContent = `${message.height} px`;
     result.hidden = false;
