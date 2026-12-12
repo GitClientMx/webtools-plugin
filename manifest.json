@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "webtools-plugin",
-  "version": "0.7.0",
-  "description": "Een knop in de werkbalk die een zijpaneel opent, waarmee je linealen op de pagina zet om te meten.",
+  "name": "Liniaalmetingen",
+  "version": "0.8.0",
+  "description": "Een knop in de werkbalk die een zijpaneel opent, waarmee je linialen op de pagina zet om te meten.",
   "permissions": ["sidePanel", "scripting"],
   "host_permissions": ["http://*/*", "https://*/*"],
   "icons": {

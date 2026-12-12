@@ -19,8 +19,8 @@ const VERSION = chrome.runtime.getManifest().version;
 
 const MEASURING = 'Meten staat aan: sleep over de pagina om een gebied te meten. Esc zet het uit.';
 const NOT_MEASURING = 'Meten staat uit.';
-const NO_RULERS = 'Zet eerst de linealen aan.';
-const STALE = 'De pagina draait nog een oudere versie van de linealen. Klik op Linealen aan/uit om bij te werken.';
+const NO_RULERS = 'Zet eerst de linialen aan.';
+const STALE = 'De pagina draait nog een oudere versie van de linialen. Klik op Linialen aan/uit om bij te werken.';
 const NO_POINTER = 'Beweeg de muis over de pagina en probeer het opnieuw.';
 
 versionLabel.textContent = `Versie ${VERSION}`;
@@ -28,7 +28,7 @@ followBox.checked = localStorage.getItem(FOLLOW_KEY) !== 'false';
 
 // De functies hieronder draaien in de pagina (chrome.scripting.executeScript met func), dus ze mogen niets uit dit bestand gebruiken.
 
-// Haalt linealen weg die door een oudere versie van de extensie zijn geplaatst; geeft terug of dat zo was.
+// Haalt linialen weg die door een oudere versie van de extensie zijn geplaatst; geeft terug of dat zo was.
 function removeStaleRulers(version) {
 
   const rulers = window.__webtoolsRulers;
@@ -42,7 +42,7 @@ function removeStaleRulers(version) {
   return false;
 }
 
-// Zet het meten aan of uit. Geeft 'none' (geen linealen), 'stale' (oude versie), 'on' of 'off' terug.
+// Zet het meten aan of uit. Geeft 'none' (geen linialen), 'stale' (oude versie), 'on' of 'off' terug.
 function pageToggleMeasure(version) {
 
   const rulers = window.__webtoolsRulers;
@@ -92,7 +92,7 @@ function pageSetFollow(follow, version) {
   return 'done';
 }
 
-// Leest de stand van de linealen op de pagina; null zonder linealen of bij een oudere versie.
+// Leest de stand van de linialen op de pagina; null zonder linialen of bij een oudere versie.
 function pageGetState(version) {
 
   const rulers = window.__webtoolsRulers;
@@ -123,7 +123,7 @@ function showGuides(element, values) {
   element.replaceChildren(...(chips.length > 0 ? chips : ['–']));
 }
 
-// Toont of linealen en meten aan staan, en de hulplijnen van het actieve tabblad. We lezen de stand steeds uit de pagina zelf, zodat
+// Toont of linialen en meten aan staan, en de hulplijnen van het actieve tabblad. We lezen de stand steeds uit de pagina zelf, zodat
 // die ook klopt na het wisselen van tabblad, het herladen van de pagina of het opnieuw openen van het paneel.
 async function refreshState() {
 
@@ -135,8 +135,8 @@ async function refreshState() {
 
     state = injection.result;
   } catch (error) {
-    // Op een pagina waar extensies niet mogen komen zijn er geen linealen.
-    console.debug('Stand van de linealen niet gelezen:', error);
+    // Op een pagina waar extensies niet mogen komen zijn er geen linialen.
+    console.debug('Stand van de linialen niet gelezen:', error);
   }
 
   const guides = state?.guides ?? { horizontal: [], vertical: [] };
@@ -152,11 +152,11 @@ async function refreshState() {
 // De echte melding staat erbij, zodat duidelijk is wat er misgaat.
 function showFailure(error) {
 
-  status.textContent = `Hier kunnen geen linealen getekend worden. Open een gewone webpagina en probeer het opnieuw. (${error.message})`;
+  status.textContent = `Hier kunnen geen linialen getekend worden. Open een gewone webpagina en probeer het opnieuw. (${error.message})`;
   console.error('Actie op de pagina mislukt:', error);
 }
 
-// Zet de linealen aan of uit. Draait de pagina nog een oudere versie (de extensie is herladen zonder de pagina te herladen),
+// Zet de linialen aan of uit. Draait de pagina nog een oudere versie (de extensie is herladen zonder de pagina te herladen),
 // dan halen we die eerst weg, zodat er daarna de nieuwste versie staat.
 async function toggleRulers() {
 
@@ -166,14 +166,14 @@ async function toggleRulers() {
     const [injection] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['ruler.js'] });
 
     if (injection.result) {
-      // Een nieuw geplaatste lineaal scrollt standaard mee; hier geven we de bewaarde keuze door.
+      // Een nieuw geplaatste liniaal scrollt standaard mee; hier geven we de bewaarde keuze door.
       await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: pageSetFollow, args: [followBox.checked, VERSION] });
     }
 
     if (!injection.result) {
-      status.textContent = 'De linealen staan uit.';
+      status.textContent = 'De linialen staan uit.';
     } else {
-      status.textContent = cleanup.result ? `De linealen zijn bijgewerkt naar versie ${VERSION} en staan aan.` : 'De linealen staan aan.';
+      status.textContent = cleanup.result ? `De linialen zijn bijgewerkt naar versie ${VERSION} en staan aan.` : 'De linialen staan aan.';
     }
   } catch (error) {
     showFailure(error);
@@ -182,7 +182,7 @@ async function toggleRulers() {
   await refreshState();
 }
 
-// Bewaart de keuze en past die toe op de linealen die er al staan. Staan ze uit, dan geldt de keuze zodra je ze aanzet.
+// Bewaart de keuze en past die toe op de linialen die er al staan. Staan ze uit, dan geldt de keuze zodra je ze aanzet.
 async function changeFollow() {
 
   const follow = followBox.checked;
@@ -196,14 +196,14 @@ async function changeFollow() {
     if (injection.result === 'stale') {
       status.textContent = STALE;
     } else {
-      status.textContent = follow ? 'De linealen scrollen mee.' : 'Alles blijft op zijn plek op het scherm, ook als je scrolt.';
+      status.textContent = follow ? 'De linialen scrollen mee.' : 'Alles blijft op zijn plek op het scherm, ook als je scrolt.';
     }
   } catch (error) {
     showFailure(error);
   }
 }
 
-// Vraagt het script in de pagina om het meten aan of uit te zetten; dat bestaat alleen als de linealen aan staan.
+// Vraagt het script in de pagina om het meten aan of uit te zetten; dat bestaat alleen als de linialen aan staan.
 async function toggleMeasure() {
 
   try {
@@ -245,7 +245,7 @@ async function forwardGuideKey(key) {
   }
 }
 
-// De pagina meldt de meting terwijl je sleept, en of het meten aan of uit staat (bijvoorbeeld na Esc of als de linealen uitgaan).
+// De pagina meldt de meting terwijl je sleept, en of het meten aan of uit staat (bijvoorbeeld na Esc of als de linialen uitgaan).
 chrome.runtime.onMessage.addListener((message) => {
   if (message.type === 'webtools-measure') {
     fromValue.textContent = `X ${message.from.x} · Y ${message.from.y}`;

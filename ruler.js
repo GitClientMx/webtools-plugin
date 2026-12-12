@@ -1,4 +1,4 @@
-// Wordt in de actieve pagina geïnjecteerd: zet de linealen aan, of uit als ze er al staan.
+// Wordt in de actieve pagina geïnjecteerd: zet de linialen aan, of uit als ze er al staan.
 // De waarde van de laatste expressie (true = aan) komt terug bij chrome.scripting.executeScript.
 // Via window.__webtoolsRulers.toggleMeasure() zet het zijpaneel het meten van een gebied aan of uit.
 (() => {
@@ -21,7 +21,7 @@
     return false;
   }
 
-  // De schaal toont positie op de pagina in CSS-pixels: de linealen blijven op hun plek, de getallen lopen mee met het scrollen.
+  // De schaal toont positie op de pagina in CSS-pixels: de linialen blijven op hun plek, de getallen lopen mee met het scrollen.
   const host = document.createElement('div');
   host.style.cssText = 'all: initial; position: fixed; inset: 0; z-index: 2147483647; pointer-events: none;';
 
@@ -81,7 +81,7 @@
   let pointer = null;
   let frame = 0;
 
-  // Volgt de schaal het scrollen? Zo niet, dan blijft alles (linealen, hulplijnen en meting) op zijn plek op het scherm.
+  // Volgt de schaal het scrollen? Zo niet, dan blijft alles (linialen, hulplijnen en meting) op zijn plek op het scherm.
   let follow = true;
 
   // Webapps en dashboards scrollen vaak in een eigen vak en laten window.scrollY op 0 staan; dan volgt de schaal dat vak.
@@ -125,7 +125,7 @@
     return best;
   };
 
-  // Het getal bij een rand van de lineaal is de positie in het gevolgde vak, of op de pagina als het document zelf scrolt.
+  // Het getal bij een rand van de liniaal is de positie in het gevolgde vak, of op de pagina als het document zelf scrolt.
   const offsets = () => {
     if (!follow) {
       return { x: 0, y: 0 };
@@ -140,7 +140,7 @@
     return { x: window.scrollX, y: window.scrollY };
   };
 
-  // `offset` is de scrollpositie: het getal bij de rand van de lineaal is dus de positie op de pagina, niet in het venster.
+  // `offset` is de scrollpositie: het getal bij de rand van de liniaal is dus de positie op de pagina, niet in het venster.
   const drawRuler = (canvas, length, offset, horizontal) => {
     const ratio = window.devicePixelRatio || 1;
     const width = horizontal ? length : SIZE;
@@ -178,7 +178,7 @@
         if (horizontal) {
           ctx.fillText(String(value), position + 2.5, 2);
         } else {
-          // Het getal loopt langs de lineaal naar beneden, zodat het niet over de volgende streep valt.
+          // Het getal loopt langs de liniaal naar beneden, zodat het niet over de volgende streep valt.
           ctx.save();
           ctx.translate(SIZE - 12, position + 2.5);
           ctx.rotate(Math.PI / 2);
@@ -247,7 +247,7 @@
     measureLabel.style.display = 'block';
   };
 
-  // Tekent de hulplijnen opnieuw: een lijn over het hele venster en de positie in pixels bij de lineaal. Lijnen buiten beeld slaan we over.
+  // Tekent de hulplijnen opnieuw: een lijn over het hele venster en de positie in pixels bij de liniaal. Lijnen buiten beeld slaan we over.
   const drawGuides = () => {
     const offset = offsets();
     const width = document.documentElement.clientWidth;
