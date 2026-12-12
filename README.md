@@ -10,6 +10,7 @@ Een Chrome-extensie (Manifest V3) voor Microsoft Edge met een knop die een zijpa
 - Een klik op de knop opent een sidepanel.
 - In het sidepanel zet je met **Linealen aan/uit** een horizontale en een verticale lineaal op de actieve pagina. De schaal staat in CSS-pixels en loopt mee met het scrollen: de getallen zijn posities op de pagina, vanaf de linkerbovenhoek van het document. Een label toont de positie van de muis. Scrolt een webapp in een eigen vak (een element met een eigen scrollbalk dat minstens 40% van het venster beslaat), dan volgt de schaal dat vak en tellen de getallen vanaf de linkerbovenhoek van het vak. Kleinere scrollende delen, zoals een zijbalk, worden niet gevolgd.
 - Met **Meten aan/uit** (alleen als de linealen aan staan) meet je een gebied: sleep op de pagina van punt A naar punt B. Het gebied tussen de twee punten wordt blauw gemarkeerd. Het vlak blijft op dezelfde plek op de pagina staan als je scrolt, en het zijpaneel toont de breedte en de hoogte in CSS-pixels. Esc zet het meten uit. Het scrollwiel blijft werken tijdens het meten.
+- Met het vinkje **Linealen scrollen mee** (standaard aan) kies je of de schaal het scrollen volgt. Staat het uit, dan tellen de linealen vanaf de linkerbovenhoek van het venster en blijven hulplijnen en meting op hun plek op het scherm. De keuze wordt onthouden.
 - **Hulplijnen** om je te begeleiden: beweeg de muis over de pagina en druk op **H** voor een horizontale of **V** voor een verticale lijn op de plek van de muis. Bij elke lijn staat de positie in pixels, en de lijnen schuiven mee met de pagina. Druk je op dezelfde plek (binnen 4 px) nog eens op de toets, dan verdwijnt die lijn; **C** wist alle hulplijnen. De toetsen werken niet tijdens het typen in een invoerveld. Ze werken ook als het zijpaneel de toetsenbordfocus heeft (bijvoorbeeld direct na een klik op een knop daar): het paneel geeft ze dan door aan de pagina, die onthoudt waar de muis stond.
 
 ## Installatie
@@ -24,6 +25,8 @@ Een Chrome-extensie (Manifest V3) voor Microsoft Edge met een knop die een zijpa
 Volgt zodra er een eerste versie is.
 
 ## Ontwikkeling
+
+Een pagina houdt het script van de linealen vast tot je hem herlaadt, ook als je de extensie herlaadt. Het zijpaneel vergelijkt daarom zijn versie (onderaan het paneel, uit `manifest.json`) met die van het script in de pagina. Is die ouder, dan meldt het paneel dat, en **Linealen aan/uit** werkt de pagina bij. Verhoog dus bij elke wijziging in `ruler.js` of het paneel het versienummer in `manifest.json`, anders merkt het paneel een oud script niet op.
 
 Het icoon (dezelfde kat als in de andere extensies, hier in het blauw, met een venster met zijpaneel) wordt getekend door een script zonder afhankelijkheden. Na een wijziging aan het ontwerp maak je de PNG's in `icons/` opnieuw met:
 

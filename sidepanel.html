@@ -8,8 +8,10 @@
     body { font: 14px/1.5 system-ui, sans-serif; margin: 16px; }
     h1 { font-size: 18px; margin: 0 0 12px; }
     button { font: inherit; padding: 6px 12px; cursor: pointer; }
+    #followLabel { display: block; margin-top: 12px; cursor: pointer; }
     #status { margin-top: 12px; color: #444; }
     #hint { margin-top: 12px; color: #444; font-size: 13px; }
+    #version { margin-top: 24px; color: #888; font-size: 12px; }
     #result { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 12px 0 0; }
     #result dt { color: #444; }
     #result dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -19,6 +21,7 @@
   <h1>webtools-plugin</h1>
   <button id="toggle" type="button">Linealen aan/uit</button>
   <button id="measure" type="button">Meten aan/uit</button>
+  <label id="followLabel"><input id="follow" type="checkbox" checked> Linealen scrollen mee</label>
   <p id="status">De linealen worden getekend op de actieve pagina. Zet daarna het meten aan en sleep over de pagina.</p>
   <p id="hint">Hulplijnen: beweeg de muis over de pagina en druk op <kbd>H</kbd> (horizontaal) of <kbd>V</kbd> (verticaal). Nog een keer op dezelfde plek haalt de lijn weg, <kbd>C</kbd> wist ze allemaal. Dit werkt ook direct na een klik op een knop hier.</p>
   <dl id="result" hidden>
@@ -27,6 +30,7 @@
     <dt>Hoogte</dt>
     <dd id="height">–</dd>
   </dl>
+  <p id="version"></p>
   <script src="sidepanel.js"></script>
 </body>
 </html>

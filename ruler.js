@@ -3,6 +3,9 @@
 // Via window.__webtoolsRulers.toggleMeasure() zet het zijpaneel het meten van een gebied aan of uit.
 (() => {
   const KEY = '__webtoolsRulers';
+  // De versie van de extensie die dit script injecteerde. Een pagina houdt het script vast na het herladen van de extensie; het zijpaneel
+  // vergelijkt deze versie met die van zichzelf om te zien of de pagina nog een oudere versie draait.
+  const VERSION = globalThis.chrome?.runtime?.getManifest?.().version ?? 'onbekend';
   const SIZE = 24;
   // Een scrollend vak telt pas als hoofdgebied als het minstens dit deel van het venster beslaat (dus geen smalle zijbalk).
   const MIN_COVER = 0.4;
@@ -78,6 +81,9 @@
   let pointer = null;
   let frame = 0;
 
+  // Volgt de schaal het scrollen? Zo niet, dan blijft alles (linealen, hulplijnen en meting) op zijn plek op het scherm.
+  let follow = true;
+
   // Webapps en dashboards scrollen vaak in een eigen vak en laten window.scrollY op 0 staan; dan volgt de schaal dat vak.
   let scroller = null;
 
@@ -121,6 +127,10 @@
 
   // Het getal bij een rand van de lineaal is de positie in het gevolgde vak, of op de pagina als het document zelf scrolt.
   const offsets = () => {
+    if (!follow) {
+      return { x: 0, y: 0 };
+    }
+
     if (scroller && scroller.isConnected) {
       const rect = scroller.getBoundingClientRect();
 
@@ -322,6 +332,26 @@
     readout.textContent = `X ${Math.round(pointer.x + offset.x)} · Y ${Math.round(pointer.y + offset.y)}`;
   };
 
+  // Zet het meescrollen aan of uit. Hulplijnen en meting verschuiven mee naar het andere stelsel, zodat ze bij het omzetten niet verspringen.
+  const setFollow = (value) => {
+    if (value === follow) {
+      return;
+    }
+
+    const before = offsets();
+
+    follow = value;
+
+    const after = offsets();
+    const shift = { x: after.x - before.x, y: after.y - before.y };
+
+    guides = guides.map((guide) => ({ axis: guide.axis, value: Math.round(guide.value + shift[guide.axis]) }));
+    start = start && { x: start.x + shift.x, y: start.y + shift.y };
+    end = end && { x: end.x + shift.x, y: end.y + shift.y };
+    draw();
+    showPointer();
+  };
+
   const onMove = (event) => {
     pointer = { x: event.clientX, y: event.clientY };
     showPointer();
@@ -345,7 +375,8 @@
       return;
     }
 
-    // Geen preventDefault: de pagina moet de toetsenbordfocus krijgen, anders komen H, V en C niet bij het script aan.
+    // Geen tekstselectie tijdens het slepen. De toetsen voor de hulplijnen komen ook zonder paginafocus aan, via het zijpaneel.
+    event.preventDefault();
     start = toPage(event.clientX, event.clientY);
     end = { ...start };
     dragging = true;
@@ -499,7 +530,7 @@
   window.addEventListener('mouseup', onUp, true);
   window.addEventListener('keydown', onKey, true);
   document.documentElement.addEventListener('mouseleave', onLeave);
-  window[KEY] = { remove, toggleMeasure, guideKey };
+  window[KEY] = { remove, toggleMeasure, guideKey, setFollow, version: VERSION };
 
   return true;
 })();

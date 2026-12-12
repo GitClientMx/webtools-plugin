@@ -4,9 +4,89 @@ const status = document.getElementById('status');
 const result = document.getElementById('result');
 const widthValue = document.getElementById('width');
 const heightValue = document.getElementById('height');
+const versionLabel = document.getElementById('version');
+const followBox = document.getElementById('follow');
+
+// De keuze voor meescrollen blijft bewaard in het paneel zelf; daar is geen extra toestemming voor nodig.
+const FOLLOW_KEY = 'followScroll';
+
+// De versie van deze extensie. Het script in de pagina onthoudt de versie waarmee het is geïnjecteerd, zo zien we of de pagina verouderd is.
+const VERSION = chrome.runtime.getManifest().version;
 
 const MEASURING = 'Meten staat aan: sleep over de pagina om een gebied te meten. Esc zet het uit.';
 const NOT_MEASURING = 'Meten staat uit.';
+const NO_RULERS = 'Zet eerst de linealen aan.';
+const STALE = 'De pagina draait nog een oudere versie van de linealen. Klik op Linealen aan/uit om bij te werken.';
+const NO_POINTER = 'Beweeg de muis over de pagina en probeer het opnieuw.';
+
+versionLabel.textContent = `Versie ${VERSION}`;
+followBox.checked = localStorage.getItem(FOLLOW_KEY) !== 'false';
+
+// De functies hieronder draaien in de pagina (chrome.scripting.executeScript met func), dus ze mogen niets uit dit bestand gebruiken.
+
+// Haalt linealen weg die door een oudere versie van de extensie zijn geplaatst; geeft terug of dat zo was.
+function removeStaleRulers(version) {
+
+  const rulers = window.__webtoolsRulers;
+
+  if (rulers && rulers.version !== version) {
+    rulers.remove();
+
+    return true;
+  }
+
+  return false;
+}
+
+// Zet het meten aan of uit. Geeft 'none' (geen linealen), 'stale' (oude versie), 'on' of 'off' terug.
+function pageToggleMeasure(version) {
+
+  const rulers = window.__webtoolsRulers;
+
+  if (!rulers) {
+    return 'none';
+  }
+
+  if (rulers.version !== version) {
+    return 'stale';
+  }
+
+  return rulers.toggleMeasure() ? 'on' : 'off';
+}
+
+// Voert een toets voor de hulplijnen uit. Geeft 'none', 'stale', 'done' of 'nopointer' (de muis stond niet op de pagina) terug.
+function pageGuideKey(key, version) {
+
+  const rulers = window.__webtoolsRulers;
+
+  if (!rulers) {
+    return 'none';
+  }
+
+  if (rulers.version !== version) {
+    return 'stale';
+  }
+
+  return rulers.guideKey(key) ? 'done' : 'nopointer';
+}
+
+// Geeft de keuze voor meescrollen door. Geeft 'none', 'stale' of 'done' terug.
+function pageSetFollow(follow, version) {
+
+  const rulers = window.__webtoolsRulers;
+
+  if (!rulers) {
+    return 'none';
+  }
+
+  if (rulers.version !== version) {
+    return 'stale';
+  }
+
+  rulers.setFollow(follow);
+
+  return 'done';
+}
 
 // Geeft het actieve tabblad van het venster waarin dit zijpaneel openstaat.
 async function activeTab() {
@@ -24,14 +104,46 @@ function showFailure(error) {
   console.error('Actie op de pagina mislukt:', error);
 }
 
-// Injecteert ruler.js in de actieve pagina; het script zet de linealen aan of uit en geeft terug wat het werd.
+// Zet de linealen aan of uit. Draait de pagina nog een oudere versie (de extensie is herladen zonder de pagina te herladen),
+// dan halen we die eerst weg, zodat er daarna de nieuwste versie staat.
 async function toggleRulers() {
 
   try {
     const tab = await activeTab();
+    const [cleanup] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: removeStaleRulers, args: [VERSION] });
     const [injection] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['ruler.js'] });
 
-    status.textContent = injection.result ? 'De linealen staan aan.' : 'De linealen staan uit.';
+    if (injection.result) {
+      // Een nieuw geplaatste lineaal scrollt standaard mee; hier geven we de bewaarde keuze door.
+      await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: pageSetFollow, args: [followBox.checked, VERSION] });
+    }
+
+    if (!injection.result) {
+      status.textContent = 'De linealen staan uit.';
+    } else {
+      status.textContent = cleanup.result ? `De linealen zijn bijgewerkt naar versie ${VERSION} en staan aan.` : 'De linealen staan aan.';
+    }
+  } catch (error) {
+    showFailure(error);
+  }
+}
+
+// Bewaart de keuze en past die toe op de linealen die er al staan. Staan ze uit, dan geldt de keuze zodra je ze aanzet.
+async function changeFollow() {
+
+  const follow = followBox.checked;
+
+  localStorage.setItem(FOLLOW_KEY, String(follow));
+
+  try {
+    const tab = await activeTab();
+    const [injection] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: pageSetFollow, args: [follow, VERSION] });
+
+    if (injection.result === 'stale') {
+      status.textContent = STALE;
+    } else {
+      status.textContent = follow ? 'De linealen scrollen mee.' : 'Alles blijft op zijn plek op het scherm, ook als je scrolt.';
+    }
   } catch (error) {
     showFailure(error);
   }
@@ -42,20 +154,40 @@ async function toggleMeasure() {
 
   try {
     const tab = await activeTab();
-    const [injection] = await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
-      func: () => window.__webtoolsRulers?.toggleMeasure() ?? null,
-    });
+    const [injection] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: pageToggleMeasure, args: [VERSION] });
+    const outcome = injection.result;
 
-    if (injection.result === null) {
-      status.textContent = 'Zet eerst de linealen aan om te kunnen meten.';
-
-      return;
+    if (outcome === 'none') {
+      status.textContent = NO_RULERS;
+    } else if (outcome === 'stale') {
+      status.textContent = STALE;
+    } else {
+      status.textContent = outcome === 'on' ? MEASURING : NOT_MEASURING;
     }
-
-    status.textContent = injection.result ? MEASURING : NOT_MEASURING;
   } catch (error) {
     showFailure(error);
+  }
+}
+
+// Na een klik op een knop staat de toetsenbordfocus in het paneel. H, V en C (hulplijnen) geven we daarom door aan de pagina,
+// die zelf onthoudt waar de muis stond. Lukt het niet, dan zeggen we dat, zodat er niet stil niets gebeurt.
+async function forwardGuideKey(key) {
+
+  try {
+    const tab = await activeTab();
+    const [injection] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: pageGuideKey, args: [key, VERSION] });
+    const outcome = injection.result;
+
+    if (outcome === 'none') {
+      status.textContent = NO_RULERS;
+    } else if (outcome === 'stale') {
+      status.textContent = STALE;
+    } else if (outcome === 'nopointer' && key !== 'c') {
+      status.textContent = NO_POINTER;
+    }
+  } catch (error) {
+    status.textContent = `Hulplijn zetten mislukt. (${error.message})`;
+    console.error('Hulplijn-toets doorgeven mislukt:', error);
   }
 }
 
@@ -70,23 +202,6 @@ chrome.runtime.onMessage.addListener((message) => {
   }
 });
 
-// Na een klik op een knop staat de toetsenbordfocus in het paneel. H, V en C (hulplijnen) geven we daarom door aan de pagina,
-// die zelf onthoudt waar de muis stond.
-async function forwardGuideKey(key) {
-
-  try {
-    const tab = await activeTab();
-
-    await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
-      func: (guideKey) => window.__webtoolsRulers?.guideKey(guideKey),
-      args: [key],
-    });
-  } catch (error) {
-    console.error('Hulplijn-toets doorgeven mislukt:', error);
-  }
-}
-
 document.addEventListener('keydown', (event) => {
   const key = event.key.toLowerCase();
 
@@ -99,3 +214,4 @@ document.addEventListener('keydown', (event) => {
 
 rulersButton.addEventListener('click', toggleRulers);
 measureButton.addEventListener('click', toggleMeasure);
+followBox.addEventListener('change', changeFollow);
