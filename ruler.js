@@ -302,6 +302,13 @@
     }
   };
 
+  // De posities van de hulplijnen, oplopend; het zijpaneel toont ze als lijst.
+  const getGuides = () => {
+    const values = (axis) => guides.filter((guide) => guide.axis === axis).map((guide) => guide.value).sort((a, b) => a - b);
+
+    return { horizontal: values('y'), vertical: values('x') };
+  };
+
   const setMeasure = (value) => {
     measuring = value;
     dragging = false;
@@ -350,6 +357,7 @@
     end = end && { x: end.x + shift.x, y: end.y + shift.y };
     draw();
     showPointer();
+    send({ type: 'webtools-guides' });
   };
 
   const onMove = (event) => {
@@ -421,6 +429,7 @@
     }
 
     drawGuides();
+    send({ type: 'webtools-guides' });
 
     return true;
   };
@@ -510,6 +519,7 @@
     document.documentElement.removeEventListener('mouseleave', onLeave);
     host.remove();
     delete window[KEY];
+    send({ type: 'webtools-guides' });
   };
 
   // Zet het meten aan of uit en geeft terug of het nu aan staat.
@@ -530,7 +540,7 @@
   window.addEventListener('mouseup', onUp, true);
   window.addEventListener('keydown', onKey, true);
   document.documentElement.addEventListener('mouseleave', onLeave);
-  window[KEY] = { remove, toggleMeasure, guideKey, setFollow, version: VERSION };
+  window[KEY] = { remove, toggleMeasure, guideKey, setFollow, getGuides, version: VERSION };
 
   return true;
 })();

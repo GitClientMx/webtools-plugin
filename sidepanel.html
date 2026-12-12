@@ -12,9 +12,10 @@
     #status { margin-top: 12px; color: #444; }
     #hint { margin-top: 12px; color: #444; font-size: 13px; }
     #version { margin-top: 24px; color: #888; font-size: 12px; }
-    #result { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 12px 0 0; }
-    #result dt { color: #444; }
-    #result dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 12px 0 0; }
+    #guideList[hidden] { display: none; }
+    dt { color: #444; }
+    dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
   </style>
 </head>
 <body>
@@ -24,6 +25,12 @@
   <label id="followLabel"><input id="follow" type="checkbox" checked> Linealen scrollen mee</label>
   <p id="status">De linealen worden getekend op de actieve pagina. Zet daarna het meten aan en sleep over de pagina.</p>
   <p id="hint">Hulplijnen: beweeg de muis over de pagina en druk op <kbd>H</kbd> (horizontaal) of <kbd>V</kbd> (verticaal). Nog een keer op dezelfde plek haalt de lijn weg, <kbd>C</kbd> wist ze allemaal. Dit werkt ook direct na een klik op een knop hier.</p>
+  <dl id="guideList" hidden>
+    <dt>Horizontaal</dt>
+    <dd id="horizontal">–</dd>
+    <dt>Verticaal</dt>
+    <dd id="vertical">–</dd>
+  </dl>
   <dl id="result" hidden>
     <dt>Breedte</dt>
     <dd id="width">–</dd>

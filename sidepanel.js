@@ -6,6 +6,9 @@ const widthValue = document.getElementById('width');
 const heightValue = document.getElementById('height');
 const versionLabel = document.getElementById('version');
 const followBox = document.getElementById('follow');
+const guideList = document.getElementById('guideList');
+const horizontalValue = document.getElementById('horizontal');
+const verticalValue = document.getElementById('vertical');
 
 // De keuze voor meescrollen blijft bewaard in het paneel zelf; daar is geen extra toestemming voor nodig.
 const FOLLOW_KEY = 'followScroll';
@@ -88,12 +91,43 @@ function pageSetFollow(follow, version) {
   return 'done';
 }
 
+// Leest de hulplijnen van de pagina; null zonder linealen of bij een oudere versie.
+function pageGetGuides(version) {
+
+  const rulers = window.__webtoolsRulers;
+
+  return rulers && rulers.version === version ? rulers.getGuides() : null;
+}
+
 // Geeft het actieve tabblad van het venster waarin dit zijpaneel openstaat.
 async function activeTab() {
 
   const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
 
   return tab;
+}
+
+// Toont de hulplijnen van het actieve tabblad. We lezen ze steeds uit de pagina zelf, zodat de lijst ook klopt na het
+// wisselen van tabblad, het herladen van de pagina of het opnieuw openen van het paneel.
+async function refreshGuides() {
+
+  let guides = null;
+
+  try {
+    const tab = await activeTab();
+    const [injection] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: pageGetGuides, args: [VERSION] });
+
+    guides = injection.result;
+  } catch (error) {
+    // Op een pagina waar extensies niet mogen komen zijn er geen hulplijnen.
+    console.debug('Hulplijnen niet gelezen:', error);
+  }
+
+  const format = (values) => values.map((value) => `${value} px`).join(', ') || '–';
+
+  guideList.hidden = !guides || (guides.horizontal.length === 0 && guides.vertical.length === 0);
+  horizontalValue.textContent = format(guides?.horizontal ?? []);
+  verticalValue.textContent = format(guides?.vertical ?? []);
 }
 
 // Dit gebeurt op pagina's waar extensies niet mogen komen (zoals edge://) of als er geen toegang is tot dit tabblad.
@@ -197,6 +231,8 @@ chrome.runtime.onMessage.addListener((message) => {
     widthValue.textContent = `${message.width} px`;
     heightValue.textContent = `${message.height} px`;
     result.hidden = false;
+  } else if (message.type === 'webtools-guides') {
+    refreshGuides();
   } else if (message.type === 'webtools-measure-state') {
     status.textContent = message.active ? MEASURING : NOT_MEASURING;
   }
@@ -215,3 +251,10 @@ document.addEventListener('keydown', (event) => {
 rulersButton.addEventListener('click', toggleRulers);
 measureButton.addEventListener('click', toggleMeasure);
 followBox.addEventListener('change', changeFollow);
+chrome.tabs.onActivated.addListener(refreshGuides);
+chrome.tabs.onUpdated.addListener((tabId, change) => {
+  if (change.status === 'complete') {
+    refreshGuides();
+  }
+});
+refreshGuides();
