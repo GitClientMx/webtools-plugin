@@ -1,6 +1,6 @@
 // Wordt in de actieve pagina geïnjecteerd: zet de linialen aan, of uit als ze er al staan.
 // De waarde van de laatste expressie (true = aan) komt terug bij chrome.scripting.executeScript.
-// Via window.__webtoolsRulers.toggleMeasure() zet het zijpaneel het meten van een gebied aan of uit.
+// Via window.__webtoolsRulers zet het zijpaneel het meten van een gebied of een element aan of uit.
 (() => {
   const KEY = '__webtoolsRulers';
   // De versie van de extensie die dit script injecteerde. Een pagina houdt het script vast na het herladen van de extensie; het zijpaneel
@@ -13,6 +13,8 @@
   const GUIDE_COLOR = '#d81b9a';
   const GUIDE_GRAB = 4;
   const SVG_NS = 'http://www.w3.org/2000/svg';
+  // Onder deze sleutel bewaren we de hulplijnen van deze pagina. De query laten we weg, zodat filters en zoekopdrachten ze niet kwijtraken.
+  const STORAGE_KEY = `guides:${location.origin}${location.pathname}`;
   const existing = window[KEY];
 
   if (existing) {
@@ -33,8 +35,9 @@
       #catcher.on { pointer-events: auto; }
       #measure, #guides { inset: 0; width: 100%; height: 100%; pointer-events: none; }
       #measure { display: none; }
-      #top { left: 0; top: 0; }
-      #left { left: 0; top: 0; }
+      #top { left: 0; top: 0; pointer-events: auto; cursor: ns-resize; }
+      #left { left: 0; top: 0; pointer-events: auto; cursor: ew-resize; }
+      #element { inset: 0; width: 100%; height: 100%; pointer-events: none; display: none; }
       #corner { left: 0; top: 0; width: ${SIZE}px; height: ${SIZE}px; background: #4654d6; }
       #markX { top: 0; width: 1px; height: ${SIZE}px; background: #e5322d; display: none; }
       #markY { left: 0; height: 1px; width: ${SIZE}px; background: #e5322d; display: none; }
@@ -48,6 +51,11 @@
       }
     </style>
     <div id="catcher"></div>
+    <svg id="element">
+      <rect id="boxMargin" fill="#f59e0b" fill-opacity="0.25"></rect>
+      <rect id="boxBorder" fill="#22a06b" fill-opacity="0.3"></rect>
+      <rect id="boxContent" fill="#4654d6" fill-opacity="0.35" stroke="#4654d6" stroke-width="1"></rect>
+    </svg>
     <svg id="measure">
       <rect id="area" fill="#4654d6" fill-opacity="0.25" stroke="#4654d6" stroke-width="1"></rect>
       <line id="line" stroke="#e5322d" stroke-width="1.5"></line>
@@ -71,6 +79,10 @@
   const dotA = root.getElementById('dotA');
   const dotB = root.getElementById('dotB');
   const measureLabel = root.getElementById('measureLabel');
+  const elementSvg = root.getElementById('element');
+  const boxMargin = root.getElementById('boxMargin');
+  const boxBorder = root.getElementById('boxBorder');
+  const boxContent = root.getElementById('boxContent');
   const topCanvas = root.getElementById('top');
   const leftCanvas = root.getElementById('left');
   const markX = root.getElementById('markX');
@@ -88,13 +100,20 @@
   let scroller = null;
 
   // De meting: twee punten in paginacoördinaten, zodat de lijn bij scrollen op dezelfde plek op de pagina blijft staan.
-  let measuring = false;
+  // `mode` is 'none', 'area' (een gebied slepen) of 'element' (een element aanwijzen).
+  let mode = 'none';
   let dragging = false;
   let start = null;
   let end = null;
 
   // De hulplijnen: `axis` is 'y' voor een horizontale lijn en 'x' voor een verticale; `value` is de positie op de pagina.
   let guides = [];
+  // De hulplijn die nu versleept wordt.
+  let draggedGuide = null;
+
+  // Bij element meten: het element dat nu getoond wordt, en of het met een klik is vastgezet.
+  let target = null;
+  let pinned = false;
 
   const isMainArea = (element) => {
     const rect = element.getBoundingClientRect();
@@ -126,11 +145,7 @@
   };
 
   // Het getal bij een rand van de liniaal is de positie in het gevolgde vak, of op de pagina als het document zelf scrolt.
-  const offsets = () => {
-    if (!follow) {
-      return { x: 0, y: 0 };
-    }
-
+  const scrollOffsets = () => {
     if (scroller && scroller.isConnected) {
       const rect = scroller.getBoundingClientRect();
 
@@ -139,6 +154,8 @@
 
     return { x: window.scrollX, y: window.scrollY };
   };
+
+  const offsets = () => (follow ? scrollOffsets() : { x: 0, y: 0 });
 
   // `offset` is de scrollpositie: het getal bij de rand van de liniaal is dus de positie op de pagina, niet in het venster.
   const drawRuler = (canvas, length, offset, horizontal) => {
@@ -217,7 +234,10 @@
   const drawMeasure = () => {
     if (!start || !end) {
       measureSvg.style.display = 'none';
-      measureLabel.style.display = 'none';
+
+      if (mode !== 'element') {
+        measureLabel.style.display = 'none';
+      }
 
       return;
     }
@@ -247,7 +267,29 @@
     measureLabel.style.display = 'block';
   };
 
-  // Tekent de hulplijnen opnieuw: een lijn over het hele venster en de positie in pixels bij de liniaal. Lijnen buiten beeld slaan we over.
+  const svgElement = (name, attributes) => {
+    const node = document.createElementNS(SVG_NS, name);
+
+    for (const [key, value] of Object.entries(attributes)) {
+      node.setAttribute(key, value);
+    }
+
+    return node;
+  };
+
+  // Een getal met een witte rand, zodat het op elke achtergrond leesbaar is.
+  const guideText = (text, x, y) => {
+    const label = svgElement('text', {
+      x, y, fill: GUIDE_COLOR, stroke: '#fff', 'stroke-width': 3, 'paint-order': 'stroke', 'font-family': 'system-ui, sans-serif', 'font-size': 11,
+    });
+
+    label.textContent = text;
+
+    return label;
+  };
+
+  // Tekent de hulplijnen opnieuw: een lijn over het hele venster, de positie bij de liniaal en de afstand tot de volgende lijn.
+  // Lijnen buiten beeld slaan we over.
   const drawGuides = () => {
     const offset = offsets();
     const width = document.documentElement.clientWidth;
@@ -255,35 +297,100 @@
 
     guidesSvg.replaceChildren();
 
-    for (const guide of guides) {
-      const horizontal = guide.axis === 'y';
-      const position = guide.value - (horizontal ? offset.y : offset.x);
+    for (const axis of ['y', 'x']) {
+      const horizontal = axis === 'y';
+      const sorted = guides.filter((guide) => guide.axis === axis).sort((a, b) => a.value - b.value);
+      const limit = horizontal ? height : width;
+      let previous = null;
 
-      if (position < 0 || position > (horizontal ? height : width)) {
-        continue;
+      for (const guide of sorted) {
+        const position = guide.value - (horizontal ? offset.y : offset.x);
+
+        if (previous !== null) {
+          const middle = (position + previous.position) / 2;
+          const distance = `↔ ${guide.value - previous.value} px`;
+
+          if (horizontal) {
+            guidesSvg.append(guideText(`↕ ${guide.value - previous.value} px`, SIZE + 60, middle + 4));
+          } else {
+            guidesSvg.append(guideText(distance, middle - 20, SIZE + 30));
+          }
+        }
+
+        previous = { value: guide.value, position };
+
+        if (position < 0 || position > limit) {
+          continue;
+        }
+
+        const ends = { x1: horizontal ? 0 : position, y1: horizontal ? position : 0, x2: horizontal ? width : position, y2: horizontal ? position : height };
+        const guideLine = svgElement('line', { ...ends, stroke: GUIDE_COLOR, 'stroke-width': 1 });
+
+        guidesSvg.append(guideLine, guideText(String(guide.value), horizontal ? SIZE + 4 : position + 4, horizontal ? position - 3 : SIZE + 14));
+
+        // Een brede onzichtbare lijn om de hulplijn vast te pakken. Tijdens het meten niet, anders kun je daar niet beginnen met slepen.
+        if (mode === 'none') {
+          const grip = svgElement('line', { ...ends, stroke: 'transparent', 'stroke-width': 7 });
+
+          grip.style.pointerEvents = 'stroke';
+          grip.style.cursor = horizontal ? 'ns-resize' : 'ew-resize';
+          grip.addEventListener('mousedown', (event) => startGuideDrag(guide, event));
+          guidesSvg.append(grip);
+        }
+      }
+    }
+  };
+
+  // De zijden van een CSS-eigenschap zoals margin of padding, in pixels.
+  const sides = (style, property, suffix = '') => ['Top', 'Right', 'Bottom', 'Left'].map((side) => parseFloat(style[`${property}${side}${suffix}`]) || 0);
+
+  const setRect = (rect, left, top, width, height) => {
+    rect.setAttribute('x', left);
+    rect.setAttribute('y', top);
+    rect.setAttribute('width', Math.max(0, width));
+    rect.setAttribute('height', Math.max(0, height));
+  };
+
+  // Korte naam van een element, zoals `button#opslaan.primary`.
+  const elementName = (element) => {
+    const id = element.id ? `#${element.id}` : '';
+    const classes = [...element.classList].slice(0, 3).map((name) => `.${name}`).join('');
+
+    return `${element.tagName.toLowerCase()}${id}${classes}`;
+  };
+
+  // Markeert het element: oranje is de marge, groen de rand en padding, blauw de inhoud.
+  const drawElement = () => {
+    if (mode !== 'element' || !target || !target.isConnected) {
+      elementSvg.style.display = 'none';
+
+      if (mode === 'element') {
+        measureLabel.style.display = 'none';
       }
 
-      const guideLine = document.createElementNS(SVG_NS, 'line');
-      guideLine.setAttribute('x1', horizontal ? 0 : position);
-      guideLine.setAttribute('y1', horizontal ? position : 0);
-      guideLine.setAttribute('x2', horizontal ? width : position);
-      guideLine.setAttribute('y2', horizontal ? position : height);
-      guideLine.setAttribute('stroke', GUIDE_COLOR);
-      guideLine.setAttribute('stroke-width', '1');
-
-      // Een witte rand om het getal houdt het leesbaar op elke achtergrond.
-      const label = document.createElementNS(SVG_NS, 'text');
-      label.textContent = String(guide.value);
-      label.setAttribute('x', horizontal ? SIZE + 4 : position + 4);
-      label.setAttribute('y', horizontal ? position - 3 : SIZE + 14);
-      label.setAttribute('fill', GUIDE_COLOR);
-      label.setAttribute('stroke', '#fff');
-      label.setAttribute('stroke-width', '3');
-      label.setAttribute('paint-order', 'stroke');
-      label.setAttribute('font-family', 'system-ui, sans-serif');
-      label.setAttribute('font-size', '11');
-      guidesSvg.append(guideLine, label);
+      return;
     }
+
+    const rect = target.getBoundingClientRect();
+    const style = getComputedStyle(target);
+    const margin = sides(style, 'margin');
+    const padding = sides(style, 'padding');
+    const border = sides(style, 'border', 'Width');
+
+    setRect(boxMargin, rect.left - margin[3], rect.top - margin[0], rect.width + margin[1] + margin[3], rect.height + margin[0] + margin[2]);
+    setRect(boxBorder, rect.left, rect.top, rect.width, rect.height);
+    setRect(
+      boxContent,
+      rect.left + border[3] + padding[3],
+      rect.top + border[0] + padding[0],
+      rect.width - border[1] - border[3] - padding[1] - padding[3],
+      rect.height - border[0] - border[2] - padding[0] - padding[2],
+    );
+    elementSvg.style.display = 'block';
+    measureLabel.textContent = `${Math.round(rect.width)} × ${Math.round(rect.height)} px`;
+    measureLabel.style.left = `${Math.max(SIZE, rect.left)}px`;
+    measureLabel.style.top = `${rect.bottom + 6 < document.documentElement.clientHeight - 24 ? rect.bottom + 6 : Math.max(SIZE, rect.top - 26)}px`;
+    measureLabel.style.display = 'block';
   };
 
   const draw = () => {
@@ -293,6 +400,7 @@
     drawRuler(leftCanvas, document.documentElement.clientHeight, offset.y, false);
     drawGuides();
     drawMeasure();
+    drawElement();
   };
 
   // Stuurt een bericht naar het zijpaneel. Is het paneel dicht, of is de extensie herladen terwijl de pagina openstond,
@@ -312,18 +420,81 @@
     return { horizontal: values('y'), vertical: values('x') };
   };
 
-  const setMeasure = (value) => {
-    measuring = value;
+  const setMode = (value) => {
+    mode = value;
     dragging = false;
-    catcher.classList.toggle('on', value);
+    target = null;
+    pinned = false;
+    start = null;
+    end = null;
+    catcher.classList.toggle('on', value !== 'none');
+    drawMeasure();
+    drawElement();
+    drawGuides();
 
-    if (!value) {
-      start = null;
-      end = null;
+    if (value === 'none') {
+      measureLabel.style.display = 'none';
     }
 
-    drawMeasure();
-    send({ type: 'webtools-measure-state', active: value });
+    send({ type: 'webtools-mode', mode: value });
+  };
+
+  // Bewaart de hulplijnen als positie op de pagina, ook als de linialen niet meescrollen.
+  const save = () => {
+    const shift = follow ? { x: 0, y: 0 } : scrollOffsets();
+    const stored = guides.map((guide) => ({ axis: guide.axis, value: Math.round(guide.value + shift[guide.axis]) }));
+    const local = globalThis.chrome?.storage?.local;
+
+    if (stored.length === 0) {
+      local?.remove(STORAGE_KEY).catch(() => {});
+    } else {
+      local?.set({ [STORAGE_KEY]: stored }).catch(() => {});
+    }
+  };
+
+  const guidesChanged = () => {
+    drawGuides();
+    save();
+    send({ type: 'webtools-guides' });
+  };
+
+  // Zet de eerder bewaarde hulplijnen van deze pagina terug.
+  const restore = async () => {
+    const stored = (await globalThis.chrome?.storage?.local.get(STORAGE_KEY))?.[STORAGE_KEY];
+
+    if (!Array.isArray(stored) || window[KEY]?.remove !== remove) {
+      return;
+    }
+
+    const shift = follow ? { x: 0, y: 0 } : scrollOffsets();
+
+    guides = guides.concat(stored.map((guide) => ({ axis: guide.axis, value: Math.round(guide.value - shift[guide.axis]) })));
+    drawGuides();
+    send({ type: 'webtools-guides' });
+  };
+
+  const startGuideDrag = (guide, event) => {
+    if (event.button !== 0) {
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+    draggedGuide = guide;
+  };
+
+  // Vanaf een liniaal de pagina in slepen maakt een nieuwe hulplijn: van boven een horizontale, van links een verticale.
+  const dragFromRuler = (axis, event) => {
+    if (event.button !== 0) {
+      return;
+    }
+
+    const offset = offsets();
+    const guide = { axis, value: Math.round(axis === 'y' ? event.clientY + offset.y : event.clientX + offset.x) };
+
+    guides.push(guide);
+    startGuideDrag(guide, event);
+    drawGuides();
   };
 
   // De markeringen staan op de muispositie in het venster; het label toont de bijbehorende positie op de pagina.
@@ -367,12 +538,86 @@
     }
   };
 
+  // Met Shift klikt het eindpunt vast op een rechte lijn (alleen breedte of hoogte) of op een vierkant, welke het dichtst bij is.
+  const snap = (point, square) => {
+    if (!square) {
+      return point;
+    }
+
+    const x = point.x - start.x;
+    const y = point.y - start.y;
+    const angle = Math.atan2(Math.abs(y), Math.abs(x));
+
+    if (angle < Math.PI / 8) {
+      return { x: point.x, y: start.y };
+    }
+
+    if (angle > (3 * Math.PI) / 8) {
+      return { x: start.x, y: point.y };
+    }
+
+    const size = Math.max(Math.abs(x), Math.abs(y));
+
+    return { x: start.x + Math.sign(x) * size, y: start.y + Math.sign(y) * size };
+  };
+
+  // Het element onder de muis, los van onze eigen lagen.
+  const elementAt = (x, y) => {
+    catcher.style.pointerEvents = 'none';
+
+    const element = document.elementFromPoint(x, y);
+
+    catcher.style.pointerEvents = '';
+
+    return element === host ? null : element;
+  };
+
+  // Toont het element op de pagina en meldt de maten aan het zijpaneel.
+  const showElement = (element) => {
+    target = element;
+    drawElement();
+
+    if (!element) {
+      return;
+    }
+
+    const rect = element.getBoundingClientRect();
+    const style = getComputedStyle(element);
+
+    send({
+      type: 'webtools-element',
+      name: elementName(element),
+      width: Math.round(rect.width),
+      height: Math.round(rect.height),
+      margin: sides(style, 'margin').map(Math.round),
+      padding: sides(style, 'padding').map(Math.round),
+      pinned,
+    });
+  };
+
   const onMove = (event) => {
     pointer = { x: event.clientX, y: event.clientY };
     showPointer();
 
+    if (draggedGuide) {
+      const offset = offsets();
+
+      draggedGuide.value = Math.round(draggedGuide.axis === 'y' ? pointer.y + offset.y : pointer.x + offset.x);
+      drawGuides();
+
+      return;
+    }
+
+    if (mode === 'element' && !pinned) {
+      const element = elementAt(event.clientX, event.clientY);
+
+      if (element !== target) {
+        showElement(element);
+      }
+    }
+
     if (dragging) {
-      end = toPage(event.clientX, event.clientY);
+      end = snap(toPage(event.clientX, event.clientY), event.shiftKey);
       drawMeasure();
       send({ type: 'webtools-measure', ...measurement() });
     }
@@ -392,6 +637,17 @@
 
     // Geen tekstselectie tijdens het slepen. De toetsen voor de hulplijnen komen ook zonder paginafocus aan, via het zijpaneel.
     event.preventDefault();
+
+    // Een klik zet het aangewezen element vast; nog een klik op hetzelfde element laat het weer los.
+    if (mode === 'element') {
+      const element = elementAt(event.clientX, event.clientY);
+
+      pinned = !(pinned && element === target);
+      showElement(element);
+
+      return;
+    }
+
     start = toPage(event.clientX, event.clientY);
     end = { ...start };
     dragging = true;
@@ -399,8 +655,20 @@
     send({ type: 'webtools-measure', ...measurement() });
   };
 
-  const onUp = () => {
+  const onUp = (event) => {
     dragging = false;
+
+    if (!draggedGuide) {
+      return;
+    }
+
+    // Terugslepen op de liniaal haalt de hulplijn weg.
+    if ((draggedGuide.axis === 'y' ? event.clientY : event.clientX) < SIZE) {
+      guides.splice(guides.indexOf(draggedGuide), 1);
+    }
+
+    draggedGuide = null;
+    guidesChanged();
   };
 
   // Zet een hulplijn op de muispositie, of haalt de lijn weg als er al een binnen GUIDE_GRAB pixels staat.
@@ -435,16 +703,15 @@
       return false;
     }
 
-    drawGuides();
-    send({ type: 'webtools-guides' });
+    guidesChanged();
 
     return true;
   };
 
   // Esc zet het meten uit; de andere toetsen zijn voor de hulplijnen.
   const onKey = (event) => {
-    if (measuring && event.key === 'Escape') {
-      setMeasure(false);
+    if (mode !== 'none' && event.key === 'Escape') {
+      setMode('none');
 
       return;
     }
@@ -492,12 +759,12 @@
   // Scroll-events bubbelen niet, dus luisteren we in de capture-fase op het document: zo horen we ook scrollende vakken.
   // Het laatst gescrollde grote vak (of het document zelf) is het gebied dat de schaal volgt.
   const onScroll = (event) => {
-    const target = event.target;
+    const scrolled = event.target;
 
-    if (target === document || target === document.documentElement || target === document.body) {
+    if (scrolled === document || scrolled === document.documentElement || scrolled === document.body) {
       scroller = null;
-    } else if (target instanceof Element && isMainArea(target)) {
-      scroller = target;
+    } else if (scrolled instanceof Element && isMainArea(scrolled)) {
+      scroller = scrolled;
     }
 
     if (frame) {
@@ -513,8 +780,8 @@
   };
 
   const remove = () => {
-    if (measuring) {
-      send({ type: 'webtools-measure-state', active: false });
+    if (mode !== 'none') {
+      send({ type: 'webtools-mode', mode: 'none' });
     }
 
     cancelAnimationFrame(frame);
@@ -529,16 +796,24 @@
     send({ type: 'webtools-guides' });
   };
 
-  // Zet het meten aan of uit en geeft terug of het nu aan staat.
+  // Zetten het meten van een gebied of van een element aan of uit, en geven terug of dat nu aan staat.
   const toggleMeasure = () => {
-    setMeasure(!measuring);
+    setMode(mode === 'area' ? 'none' : 'area');
 
-    return measuring;
+    return mode === 'area';
+  };
+
+  const toggleElement = () => {
+    setMode(mode === 'element' ? 'none' : 'element');
+
+    return mode === 'element';
   };
 
   scroller = findScroller();
   catcher.addEventListener('mousedown', onDown);
   catcher.addEventListener('wheel', onWheel, { passive: false });
+  topCanvas.addEventListener('mousedown', (event) => dragFromRuler('y', event));
+  leftCanvas.addEventListener('mousedown', (event) => dragFromRuler('x', event));
   document.documentElement.appendChild(host);
   draw();
   window.addEventListener('resize', draw);
@@ -547,7 +822,8 @@
   window.addEventListener('mouseup', onUp, true);
   window.addEventListener('keydown', onKey, true);
   document.documentElement.addEventListener('mouseleave', onLeave);
-  window[KEY] = { remove, toggleMeasure, guideKey, setFollow, getGuides, isMeasuring: () => measuring, version: VERSION };
+  window[KEY] = { remove, toggleMeasure, toggleElement, guideKey, setFollow, getGuides, getMode: () => mode, version: VERSION };
+  restore();
 
   return true;
 })();

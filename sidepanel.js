@@ -1,5 +1,13 @@
 const rulersButton = document.getElementById('toggle');
 const measureButton = document.getElementById('measure');
+const elementButton = document.getElementById('element');
+const copySizeButton = document.getElementById('copySize');
+const copyElementButton = document.getElementById('copyElement');
+const elementCard = document.getElementById('elementCard');
+const elementName = document.getElementById('elementName');
+const elementSize = document.getElementById('elementSize');
+const elementMargin = document.getElementById('elementMargin');
+const elementPadding = document.getElementById('elementPadding');
 const status = document.getElementById('status');
 const widthValue = document.getElementById('width');
 const heightValue = document.getElementById('height');
@@ -14,11 +22,16 @@ const verticalValue = document.getElementById('vertical');
 // De keuze voor meescrollen blijft bewaard in het paneel zelf; daar is geen extra toestemming voor nodig.
 const FOLLOW_KEY = 'followScroll';
 
+// De toegang tot websites vragen we pas bij het eerste gebruik (optional_host_permissions in manifest.json).
+const ORIGINS = ['http://*/*', 'https://*/*'];
+
 // De versie van deze extensie. Het script in de pagina onthoudt de versie waarmee het is geïnjecteerd, zo zien we of de pagina verouderd is.
 const VERSION = chrome.runtime.getManifest().version;
 
 const MEASURING = 'Meten staat aan: sleep over de pagina om een gebied te meten. Esc zet het uit.';
 const NOT_MEASURING = 'Meten staat uit.';
+const ELEMENT = 'Wijs een element aan; een klik zet het vast. Esc zet het uit.';
+const NO_ACCESS = 'Zonder toegang tot websites kunnen er geen linialen getekend worden. Klik nog eens op Linialen aan/uit en sta de toegang toe.';
 const NO_RULERS = 'Zet eerst de linialen aan.';
 const STALE = 'De pagina draait nog een oudere versie van de linialen. Klik op Linialen aan/uit om bij te werken.';
 const NO_POINTER = 'Beweeg de muis over de pagina en probeer het opnieuw.';
@@ -42,8 +55,9 @@ function removeStaleRulers(version) {
   return false;
 }
 
-// Zet het meten aan of uit. Geeft 'none' (geen linialen), 'stale' (oude versie), 'on' of 'off' terug.
-function pageToggleMeasure(version) {
+// Zet het meten van een gebied ('area') of een element ('element') aan of uit.
+// Geeft 'none' (geen linialen), 'stale' (oude versie), 'on' of 'off' terug.
+function pageToggleMode(mode, version) {
 
   const rulers = window.__webtoolsRulers;
 
@@ -55,7 +69,9 @@ function pageToggleMeasure(version) {
     return 'stale';
   }
 
-  return rulers.toggleMeasure() ? 'on' : 'off';
+  const on = mode === 'element' ? rulers.toggleElement() : rulers.toggleMeasure();
+
+  return on ? 'on' : 'off';
 }
 
 // Voert een toets voor de hulplijnen uit. Geeft 'none', 'stale', 'done' of 'nopointer' (de muis stond niet op de pagina) terug.
@@ -97,7 +113,7 @@ function pageGetState(version) {
 
   const rulers = window.__webtoolsRulers;
 
-  return rulers && rulers.version === version ? { measuring: rulers.isMeasuring(), guides: rulers.getGuides() } : null;
+  return rulers && rulers.version === version ? { mode: rulers.getMode(), guides: rulers.getGuides() } : null;
 }
 
 // Geeft het actieve tabblad van het venster waarin dit zijpaneel openstaat.
@@ -108,17 +124,38 @@ async function activeTab() {
   return tab;
 }
 
-// Toont per hulplijn een label met de positie.
+// Zet tekst op het klembord en meldt dat.
+async function copy(text) {
+
+  try {
+    await navigator.clipboard.writeText(text);
+    status.textContent = `Gekopieerd: ${text}`;
+  } catch (error) {
+    status.textContent = `Kopiëren mislukt. (${error.message})`;
+  }
+}
+
+// Toont per hulplijn een knop met de positie (klikken kopieert die) en daarna de afstanden tussen de lijnen.
 function showGuides(element, values) {
 
   const chips = values.map((value) => {
-    const chip = document.createElement('span');
+    const chip = document.createElement('button');
 
+    chip.type = 'button';
     chip.className = 'chip';
     chip.textContent = `${value} px`;
+    chip.addEventListener('click', () => copy(`${value} px`));
 
     return chip;
   });
+
+  if (values.length > 1) {
+    const gaps = document.createElement('span');
+
+    gaps.className = 'gaps';
+    gaps.textContent = `ertussen ${values.slice(1).map((value, index) => `${value - values[index]} px`).join(', ')}`;
+    chips.push(gaps);
+  }
 
   element.replaceChildren(...(chips.length > 0 ? chips : ['–']));
 }
@@ -142,7 +179,9 @@ async function refreshState() {
   const guides = state?.guides ?? { horizontal: [], vertical: [] };
 
   rulersButton.setAttribute('aria-pressed', String(state !== null));
-  measureButton.setAttribute('aria-pressed', String(state?.measuring ?? false));
+  measureButton.setAttribute('aria-pressed', String(state?.mode === 'area'));
+  elementButton.setAttribute('aria-pressed', String(state?.mode === 'element'));
+  elementCard.hidden = elementCard.hidden || state === null;
   guideList.hidden = guides.horizontal.length === 0 && guides.vertical.length === 0;
   showGuides(horizontalValue, guides.horizontal);
   showGuides(verticalValue, guides.vertical);
@@ -161,6 +200,13 @@ function showFailure(error) {
 async function toggleRulers() {
 
   try {
+    // Moet de eerste stap na de klik zijn, anders mag de browser niet om toestemming vragen. Is die er al, dan gebeurt er niets.
+    if (!(await chrome.permissions.request({ origins: ORIGINS }))) {
+      status.textContent = NO_ACCESS;
+
+      return;
+    }
+
     const tab = await activeTab();
     const [cleanup] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: removeStaleRulers, args: [VERSION] });
     const [injection] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['ruler.js'] });
@@ -204,23 +250,27 @@ async function changeFollow() {
 }
 
 // Vraagt het script in de pagina om het meten aan of uit te zetten; dat bestaat alleen als de linialen aan staan.
-async function toggleMeasure() {
+async function toggleMode(mode) {
 
   try {
     const tab = await activeTab();
-    const [injection] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: pageToggleMeasure, args: [VERSION] });
+    const [injection] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: pageToggleMode, args: [mode, VERSION] });
     const outcome = injection.result;
 
     if (outcome === 'none') {
       status.textContent = NO_RULERS;
     } else if (outcome === 'stale') {
       status.textContent = STALE;
+    } else if (outcome === 'on') {
+      status.textContent = mode === 'element' ? ELEMENT : MEASURING;
     } else {
-      status.textContent = outcome === 'on' ? MEASURING : NOT_MEASURING;
+      status.textContent = NOT_MEASURING;
     }
   } catch (error) {
     showFailure(error);
   }
+
+  await refreshState();
 }
 
 // Na een klik op een knop staat de toetsenbordfocus in het paneel. H, V en C (hulplijnen) geven we daarom door aan de pagina,
@@ -252,10 +302,17 @@ chrome.runtime.onMessage.addListener((message) => {
     toValue.textContent = `X ${message.to.x} · Y ${message.to.y}`;
     widthValue.textContent = message.width;
     heightValue.textContent = message.height;
+    copySizeButton.disabled = false;
+  } else if (message.type === 'webtools-element') {
+    elementName.textContent = message.name;
+    elementSize.textContent = `${message.width} × ${message.height} px`;
+    elementMargin.textContent = message.margin.join(' ');
+    elementPadding.textContent = message.padding.join(' ');
+    elementCard.hidden = false;
   } else if (message.type === 'webtools-guides') {
     refreshState();
-  } else if (message.type === 'webtools-measure-state') {
-    status.textContent = message.active ? MEASURING : NOT_MEASURING;
+  } else if (message.type === 'webtools-mode') {
+    status.textContent = { area: MEASURING, element: ELEMENT, none: NOT_MEASURING }[message.mode];
     refreshState();
   }
 });
@@ -271,7 +328,10 @@ document.addEventListener('keydown', (event) => {
 });
 
 rulersButton.addEventListener('click', toggleRulers);
-measureButton.addEventListener('click', toggleMeasure);
+measureButton.addEventListener('click', () => toggleMode('area'));
+elementButton.addEventListener('click', () => toggleMode('element'));
+copySizeButton.addEventListener('click', () => copy(`${widthValue.textContent} × ${heightValue.textContent}`));
+copyElementButton.addEventListener('click', () => copy(elementSize.textContent));
 followBox.addEventListener('change', changeFollow);
 chrome.tabs.onActivated.addListener(refreshState);
 chrome.tabs.onUpdated.addListener((tabId, change) => {
