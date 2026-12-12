@@ -1,0 +1,125 @@
+{
+  "lang": {
+    "message": "nl"
+  },
+  "appName": {
+    "message": "Liniaalmetingen"
+  },
+  "appDescription": {
+    "message": "Zet linialen en hulplijnen op een webpagina en meet gebieden en elementen in pixels, vanuit het zijpaneel."
+  },
+  "actionTitle": {
+    "message": "Open Liniaalmetingen"
+  },
+  "rulersButton": {
+    "message": "Linialen aan/uit"
+  },
+  "measureButton": {
+    "message": "Meten aan/uit"
+  },
+  "elementButton": {
+    "message": "Element meten"
+  },
+  "follow": {
+    "message": "Linialen scrollen mee"
+  },
+  "intro": {
+    "message": "De linialen worden getekend op de actieve pagina. Zet daarna het meten aan en sleep over de pagina."
+  },
+  "measurement": {
+    "message": "Meting"
+  },
+  "copyButton": {
+    "message": "Kopiëren"
+  },
+  "widthLabel": {
+    "message": "Breedte"
+  },
+  "heightLabel": {
+    "message": "Hoogte"
+  },
+  "startLabel": {
+    "message": "Begin"
+  },
+  "endLabel": {
+    "message": "Eind"
+  },
+  "elementTitle": {
+    "message": "Element"
+  },
+  "sizeLabel": {
+    "message": "Afmeting"
+  },
+  "marginLabel": {
+    "message": "Marge (boven rechts onder links)"
+  },
+  "paddingLabel": {
+    "message": "Padding (boven rechts onder links)"
+  },
+  "guidesTitle": {
+    "message": "Hulplijnen"
+  },
+  "horizontalLabel": {
+    "message": "Horizontaal"
+  },
+  "verticalLabel": {
+    "message": "Verticaal"
+  },
+  "hint": {
+    "message": "Hulplijnen: beweeg de muis over de pagina en druk op [H] (horizontaal) of [V] (verticaal), of sleep ze vanaf een liniaal. Verslepen kan ook; terug op de liniaal haalt de lijn weg en [C] wist ze allemaal. Houd [Shift] ingedrukt tijdens het meten voor een rechte lijn of een vierkant. Klik op een waarde om die te kopiëren."
+  },
+  "version": {
+    "message": "Versie $1"
+  },
+  "measuring": {
+    "message": "Meten staat aan: sleep over de pagina om een gebied te meten. Esc zet het uit."
+  },
+  "notMeasuring": {
+    "message": "Meten staat uit."
+  },
+  "elementMode": {
+    "message": "Wijs een element aan; een klik zet het vast. Esc zet het uit."
+  },
+  "noAccess": {
+    "message": "Zonder toegang tot websites kunnen er geen linialen getekend worden. Klik nog eens op Linialen aan/uit en sta de toegang toe."
+  },
+  "noRulers": {
+    "message": "Zet eerst de linialen aan."
+  },
+  "stale": {
+    "message": "De pagina draait nog een oudere versie van de linialen. Klik op Linialen aan/uit om bij te werken."
+  },
+  "noPointer": {
+    "message": "Beweeg de muis over de pagina en probeer het opnieuw."
+  },
+  "copied": {
+    "message": "Gekopieerd: $1"
+  },
+  "copyFailed": {
+    "message": "Kopiëren mislukt. ($1)"
+  },
+  "gaps": {
+    "message": "ertussen $1"
+  },
+  "pageFailed": {
+    "message": "Hier kunnen geen linialen getekend worden. Open een gewone webpagina en probeer het opnieuw. ($1)"
+  },
+  "rulersOff": {
+    "message": "De linialen staan uit."
+  },
+  "rulersOn": {
+    "message": "De linialen staan aan."
+  },
+  "rulersUpdated": {
+    "message": "De linialen zijn bijgewerkt naar versie $1 en staan aan."
+  },
+  "followOn": {
+    "message": "De linialen scrollen mee."
+  },
+  "followOff": {
+    "message": "Alles blijft op zijn plek op het scherm, ook als je scrolt."
+  },
+  "guideFailed": {
+    "message": "Hulplijn zetten mislukt. ($1)"
+  }
+}

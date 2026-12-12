@@ -19,6 +19,31 @@ const guideList = document.getElementById('guideList');
 const horizontalValue = document.getElementById('horizontal');
 const verticalValue = document.getElementById('vertical');
 
+const t = (key, ...values) => chrome.i18n.getMessage(key, values.map(String));
+
+// Zet alle vaste teksten in de taal van de browser. In de uitleg worden toetsen als [H] een kbd-element.
+function translate() {
+
+  document.documentElement.lang = t('lang');
+
+  for (const element of document.querySelectorAll('[data-i18n]')) {
+    const parts = t(element.dataset.i18n).split(/\[(\w+)\]/);
+    const nodes = parts.map((part, index) => {
+      if (index % 2 === 0) {
+        return part;
+      }
+
+      const key = document.createElement('kbd');
+
+      key.textContent = part;
+
+      return key;
+    });
+
+    element.replaceChildren(...nodes);
+  }
+}
+
 // De keuze voor meescrollen blijft bewaard in het paneel zelf; daar is geen extra toestemming voor nodig.
 const FOLLOW_KEY = 'followScroll';
 
@@ -28,15 +53,16 @@ const ORIGINS = ['http://*/*', 'https://*/*'];
 // De versie van deze extensie. Het script in de pagina onthoudt de versie waarmee het is geïnjecteerd, zo zien we of de pagina verouderd is.
 const VERSION = chrome.runtime.getManifest().version;
 
-const MEASURING = 'Meten staat aan: sleep over de pagina om een gebied te meten. Esc zet het uit.';
-const NOT_MEASURING = 'Meten staat uit.';
-const ELEMENT = 'Wijs een element aan; een klik zet het vast. Esc zet het uit.';
-const NO_ACCESS = 'Zonder toegang tot websites kunnen er geen linialen getekend worden. Klik nog eens op Linialen aan/uit en sta de toegang toe.';
-const NO_RULERS = 'Zet eerst de linialen aan.';
-const STALE = 'De pagina draait nog een oudere versie van de linialen. Klik op Linialen aan/uit om bij te werken.';
-const NO_POINTER = 'Beweeg de muis over de pagina en probeer het opnieuw.';
+const MEASURING = t('measuring');
+const NOT_MEASURING = t('notMeasuring');
+const ELEMENT = t('elementMode');
+const NO_ACCESS = t('noAccess');
+const NO_RULERS = t('noRulers');
+const STALE = t('stale');
+const NO_POINTER = t('noPointer');
 
-versionLabel.textContent = `Versie ${VERSION}`;
+translate();
+versionLabel.textContent = t('version', VERSION);
 followBox.checked = localStorage.getItem(FOLLOW_KEY) !== 'false';
 
 // De functies hieronder draaien in de pagina (chrome.scripting.executeScript met func), dus ze mogen niets uit dit bestand gebruiken.
@@ -129,9 +155,9 @@ async function copy(text) {
 
   try {
     await navigator.clipboard.writeText(text);
-    status.textContent = `Gekopieerd: ${text}`;
+    status.textContent = t('copied', text);
   } catch (error) {
-    status.textContent = `Kopiëren mislukt. (${error.message})`;
+    status.textContent = t('copyFailed', error.message);
   }
 }
 
@@ -153,7 +179,7 @@ function showGuides(element, values) {
     const gaps = document.createElement('span');
 
     gaps.className = 'gaps';
-    gaps.textContent = `ertussen ${values.slice(1).map((value, index) => `${value - values[index]} px`).join(', ')}`;
+    gaps.textContent = t('gaps', values.slice(1).map((value, index) => `${value - values[index]} px`).join(', '));
     chips.push(gaps);
   }
 
@@ -191,7 +217,7 @@ async function refreshState() {
 // De echte melding staat erbij, zodat duidelijk is wat er misgaat.
 function showFailure(error) {
 
-  status.textContent = `Hier kunnen geen linialen getekend worden. Open een gewone webpagina en probeer het opnieuw. (${error.message})`;
+  status.textContent = t('pageFailed', error.message);
   console.error('Actie op de pagina mislukt:', error);
 }
 
@@ -217,9 +243,9 @@ async function toggleRulers() {
     }
 
     if (!injection.result) {
-      status.textContent = 'De linialen staan uit.';
+      status.textContent = t('rulersOff');
     } else {
-      status.textContent = cleanup.result ? `De linialen zijn bijgewerkt naar versie ${VERSION} en staan aan.` : 'De linialen staan aan.';
+      status.textContent = cleanup.result ? t('rulersUpdated', VERSION) : t('rulersOn');
     }
   } catch (error) {
     showFailure(error);
@@ -242,7 +268,7 @@ async function changeFollow() {
     if (injection.result === 'stale') {
       status.textContent = STALE;
     } else {
-      status.textContent = follow ? 'De linialen scrollen mee.' : 'Alles blijft op zijn plek op het scherm, ook als je scrolt.';
+      status.textContent = t(follow ? 'followOn' : 'followOff');
     }
   } catch (error) {
     showFailure(error);
@@ -290,7 +316,7 @@ async function forwardGuideKey(key) {
       status.textContent = NO_POINTER;
     }
   } catch (error) {
-    status.textContent = `Hulplijn zetten mislukt. (${error.message})`;
+    status.textContent = t('guideFailed', error.message);
     console.error('Hulplijn-toets doorgeven mislukt:', error);
   }
 }

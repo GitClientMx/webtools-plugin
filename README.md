@@ -34,6 +34,9 @@ Volgt zodra er een eerste versie is.
 
 ## Ontwikkeling
 
+De interface is Engels en Nederlands (`_locales/`) en volgt de taal van de browser. `node scripts/package.mjs` maakt het pakket voor de winkel; zie
+[docs/publishing.md](docs/publishing.md) en het [privacybeleid](PRIVACY.nl.md).
+
 Testen doe je met `node scripts/test-e2e.mjs` (Node 22 of nieuwer). Het script laadt een kopie van de extensie in een aparte headless Edge; een ander pad naar Edge geef je met `EDGE_PATH`. De vraag om toegang zelf is zo niet te testen.
 
 Een pagina houdt het script van de linialen vast tot je hem herlaadt, ook als je de extensie herlaadt. Het zijpaneel vergelijkt daarom zijn versie (onderaan het paneel, uit `manifest.json`) met die van het script in de pagina. Is die ouder, dan meldt het paneel dat, en **Linialen aan/uit** werkt de pagina bij. Verhoog dus bij elke wijziging in `ruler.js` of het paneel het versienummer in `manifest.json`, anders merkt het paneel een oud script niet op.

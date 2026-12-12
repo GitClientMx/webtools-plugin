@@ -1,5 +1,5 @@
 /*
- * Tekent het icoon (blauw kattenkopje met een venster met zijpaneel) en schrijft icons/icon{16,32,48,128}.png.
+ * Tekent het icoon (blauw kattenkopje met een venster met zijpaneel) en schrijft icons/icon{16,32,48,128}.png en store/logo-300.png.
  *
  *   node scripts/make-icons.mjs
  *
@@ -265,6 +265,11 @@ class IconMaker {
       await writeFile(path.join(outDir, `icon${size}.png`), IconMaker.encodePng(size, IconMaker.render(size)));
       console.log(`icon${size}.png`);
     }
+
+    // Het logo voor de winkelvermelding.
+    await mkdir(path.join(root, "store"), { recursive: true });
+    await writeFile(path.join(root, "store", "logo-300.png"), IconMaker.encodePng(300, IconMaker.render(300)));
+    console.log("store/logo-300.png");
   }
 }
 

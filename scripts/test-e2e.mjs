@@ -1,94 +1,15 @@
 // End-to-end test: laadt de extensie in een aparte headless Edge en bedient het zijpaneel en een testpagina via het DevTools-protocol.
 // Draaien: node scripts/test-e2e.mjs   (Node 22 of nieuwer; een ander pad naar Edge geef je met EDGE_PATH)
-import { spawn, spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import http from 'node:http';
-import { tmpdir } from 'node:os';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { evaluate, ROOT, sleep, startEdge } from './edge-harness.mjs';
 
-const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const EDGE = process.env.EDGE_PATH ?? 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
-const PORT = 9335;
-const PAGE_PORT = 8768;
-const PAGE_URL = `http://127.0.0.1:${PAGE_PORT}/`;
+const LANGUAGE = process.env.LANGUAGE_UNDER_TEST ?? 'nl';
+const MESSAGES = JSON.parse(readFileSync(path.join(ROOT, '_locales', LANGUAGE, 'messages.json'), 'utf8'));
 const PAGE = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>test</title></head>
 <body style="margin:0;min-height:3000px">
 <div id="box" class="card big" style="position:absolute;left:300px;top:200px;width:200px;height:100px;margin:10px;padding:5px 15px">inhoud</div>
 </body></html>`;
-
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const work = mkdtempSync(path.join(tmpdir(), 'liniaal-test-'));
-const extension = path.join(work, 'extension');
-const profile = path.join(work, 'profile');
-
-// In headless Edge kan niemand de vraag om toegang beantwoorden, dus de testkopie krijgt die toegang vooraf.
-mkdirSync(extension);
-mkdirSync(profile);
-
-for (const name of ['background.js', 'ruler.js', 'sidepanel.html', 'sidepanel.js', 'icons']) {
-  cpSync(path.join(ROOT, name), path.join(extension, name), { recursive: true });
-}
-
-const manifest = JSON.parse(readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
-writeFileSync(path.join(extension, 'manifest.json'), JSON.stringify({ ...manifest, host_permissions: manifest.optional_host_permissions }));
-
-const server = http.createServer((request, response) => {
-  response.setHeader('Content-Type', 'text/html; charset=utf-8');
-  response.end(PAGE);
-}).listen(PAGE_PORT, '127.0.0.1');
-
-const edge = spawn(EDGE, ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`, `--load-extension=${extension}`, `--disable-extensions-except=${extension}`,
-  '--disable-features=DisableLoadExtensionCommandLineSwitch', '--no-first-run', '--no-default-browser-check', '--window-size=1280,900', 'about:blank'], { stdio: 'ignore' });
-
-// Stopt alleen de Edge die deze test zelf startte, met zijn onderliggende processen.
-function cleanup() {
-
-  if (process.platform === 'win32') {
-    spawnSync('taskkill', ['/PID', String(edge.pid), '/T', '/F'], { stdio: 'ignore' });
-  } else {
-    edge.kill();
-  }
-
-  server.close();
-}
-
-const json = async (url, init) => (await fetch(url, init)).json();
-
-async function connect(url) {
-
-  const socket = new WebSocket(url);
-
-  await new Promise((resolve, reject) => {
-    socket.onopen = resolve;
-    socket.onerror = reject;
-  });
-
-  let id = 0;
-  const pending = new Map();
-
-  socket.onmessage = (message) => {
-    const data = JSON.parse(message.data);
-
-    pending.get(data.id)?.(data);
-    pending.delete(data.id);
-  };
-
-  const send = (method, params = {}) => new Promise((resolve) => {
-    id += 1;
-    pending.set(id, resolve);
-    socket.send(JSON.stringify({ id, method, params }));
-  });
-
-  return { send, close: () => socket.close() };
-}
-
-async function evaluate(client, expression) {
-
-  const reply = await client.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true });
-
-  return reply.result?.exceptionDetails ? { error: reply.result.exceptionDetails.exception?.description } : reply.result?.result?.value;
-}
 
 const results = [];
 
@@ -100,59 +21,17 @@ function check(name, actual, expected) {
   console.log(`${ok ? 'OK  ' : 'FOUT'} ${name}${ok ? '' : ` -> ${JSON.stringify(actual)}, verwacht ${JSON.stringify(expected)}`}`);
 }
 
-async function findWorker() {
-
-  for (let attempt = 0; attempt < 40; attempt++) {
-    await sleep(500);
-
-    try {
-      for (const found of (await json(`http://127.0.0.1:${PORT}/json/list`)).filter((entry) => entry.type === 'service_worker')) {
-        const client = await connect(found.webSocketDebuggerUrl);
-
-        if ((await evaluate(client, 'chrome.runtime.getManifest().name')) === manifest.name) {
-          return { client, url: found.url };
-        }
-
-        client.close();
-      }
-    } catch {
-      // Edge is nog niet klaar.
-    }
-  }
-
-  throw new Error('De extensie is niet geladen.');
-}
+let edge;
 
 async function run() {
 
-  const worker = await findWorker();
-  const extensionId = new URL(worker.url).host;
-  const pageInfo = await json(`http://127.0.0.1:${PORT}/json/new?${PAGE_URL}`, { method: 'PUT' });
-  const panelInfo = await json(`http://127.0.0.1:${PORT}/json/new?chrome-extension://${extensionId}/sidepanel.html`, { method: 'PUT' });
+  edge = await startEdge(LANGUAGE, PAGE);
 
-  await sleep(6000);
+  const { worker: workerClient, page, panel, manifest, activate } = edge;
+  const PAGE_URL = edge.pageUrl;
 
-  // Andere extensies in Edge kunnen een eigen tabblad openen dat de focus afpakt; dat sluiten we.
-  for (const entry of await json(`http://127.0.0.1:${PORT}/json/list`)) {
-    if (entry.type === 'page' && entry.url.startsWith('https://')) {
-      await fetch(`http://127.0.0.1:${PORT}/json/close/${entry.id}`);
-    }
-  }
-
-  const activate = async () => {
-    await fetch(`http://127.0.0.1:${PORT}/json/activate/${pageInfo.id}`);
-    await sleep(200);
-  };
-
-  await activate();
-
-  const page = await connect(pageInfo.webSocketDebuggerUrl);
-  const panel = await connect(panelInfo.webSocketDebuggerUrl);
-
-  await page.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
-
-  const tabId = await evaluate(worker.client, `(async () => (await chrome.tabs.query({ url: '${PAGE_URL}*' }))[0].id)()`);
-  const inPage = (func, args = []) => evaluate(worker.client, `(async () => (await chrome.scripting.executeScript({ target: { tabId: ${tabId} }, func: ${func}, args: ${JSON.stringify(args)} }))[0].result)()`);
+  const tabId = await evaluate(workerClient, `(async () => (await chrome.tabs.query({ url: '${PAGE_URL}*' }))[0].id)()`);
+  const inPage = (func, args = []) => evaluate(workerClient, `(async () => (await chrome.scripting.executeScript({ target: { tabId: ${tabId} }, func: ${func}, args: ${JSON.stringify(args)} }))[0].result)()`);
   const text = (id) => evaluate(panel, `document.getElementById('${id}').textContent.trim()`);
   const chips = (id) => evaluate(panel, `[...document.querySelectorAll('#${id} .chip')].map((chip) => chip.textContent)`);
   const hidden = (id) => evaluate(panel, `getComputedStyle(document.getElementById('${id}')).display === 'none'`);
@@ -197,9 +76,9 @@ async function run() {
   const measured = async () => [await text('from'), await text('to'), await text('width'), await text('height')];
 
   // Linialen en meldingen
-  check('versie', await text('version'), `Versie ${manifest.version}`);
+  check('versie', await text('version'), MESSAGES.version.message.replace('$1', manifest.version));
   await key('h');
-  check('H zonder linialen', await text('status'), 'Zet eerst de linialen aan.');
+  check('H zonder linialen', await text('status'), MESSAGES.noRulers.message);
   await click('toggle');
   check('linialen aan', await pressed(), 'true,false,false');
 
@@ -210,7 +89,7 @@ async function run() {
   await move(200, 150);
   await key('h');
   check('posities in het paneel', [await chips('horizontal'), await chips('vertical')], [['150 px', '400 px'], ['600 px']]);
-  check('afstand tussen de lijnen', await evaluate(panel, `document.querySelector('#horizontal .gaps').textContent`), 'ertussen 250 px');
+  check('afstand tussen de lijnen', await evaluate(panel, `document.querySelector('#horizontal .gaps').textContent`), MESSAGES.gaps.message.replace('$1', '250 px'));
 
   // Slepen
   await drag([800, 400], [800, 450]);
@@ -276,9 +155,9 @@ async function run() {
   await click('toggle');
   await inPage('() => { window.__webtoolsRulers = { remove() { delete window.__webtoolsRulers; } }; return true; }');
   await key('h');
-  check('oud script wordt gemeld', (await text('status')).includes('oudere versie'), true);
+  check('oud script wordt gemeld', await text('status'), MESSAGES.stale.message);
   await click('toggle');
-  check('en bijgewerkt', await text('status'), `De linialen zijn bijgewerkt naar versie ${manifest.version} en staan aan.`);
+  check('en bijgewerkt', await text('status'), MESSAGES.rulersUpdated.message.replace('$1', manifest.version));
 
   if (process.env.SCREENSHOT) {
     await click('measure');
@@ -308,7 +187,7 @@ async function run() {
 
   page.close();
   panel.close();
-  worker.client.close();
+  workerClient.close();
 }
 
 try {
@@ -317,15 +196,7 @@ try {
   results.push(false);
   console.log('FOUT:', error);
 } finally {
-  cleanup();
-}
-
-await sleep(1000);
-
-try {
-  rmSync(work, { recursive: true, force: true });
-} catch {
-  // Edge houdt soms nog een bestand vast; de map staat in de tijdelijke map van het systeem.
+  await edge?.stop();
 }
 
 const passed = results.every(Boolean);

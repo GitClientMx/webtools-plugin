@@ -1,0 +1,125 @@
+{
+  "lang": {
+    "message": "en"
+  },
+  "appName": {
+    "message": "Ruler Measurements"
+  },
+  "appDescription": {
+    "message": "Put rulers and guides on a web page and measure areas and elements in pixels, from the side panel."
+  },
+  "actionTitle": {
+    "message": "Open Ruler Measurements"
+  },
+  "rulersButton": {
+    "message": "Rulers on/off"
+  },
+  "measureButton": {
+    "message": "Measure on/off"
+  },
+  "elementButton": {
+    "message": "Measure element"
+  },
+  "follow": {
+    "message": "Rulers follow scrolling"
+  },
+  "intro": {
+    "message": "The rulers are drawn on the active page. Then turn measuring on and drag across the page."
+  },
+  "measurement": {
+    "message": "Measurement"
+  },
+  "copyButton": {
+    "message": "Copy"
+  },
+  "widthLabel": {
+    "message": "Width"
+  },
+  "heightLabel": {
+    "message": "Height"
+  },
+  "startLabel": {
+    "message": "Start"
+  },
+  "endLabel": {
+    "message": "End"
+  },
+  "elementTitle": {
+    "message": "Element"
+  },
+  "sizeLabel": {
+    "message": "Size"
+  },
+  "marginLabel": {
+    "message": "Margin (top right bottom left)"
+  },
+  "paddingLabel": {
+    "message": "Padding (top right bottom left)"
+  },
+  "guidesTitle": {
+    "message": "Guides"
+  },
+  "horizontalLabel": {
+    "message": "Horizontal"
+  },
+  "verticalLabel": {
+    "message": "Vertical"
+  },
+  "hint": {
+    "message": "Guides: move the mouse over the page and press [H] (horizontal) or [V] (vertical), or drag them out of a ruler. You can move them; dragging back onto the ruler removes a line and [C] clears them all. Hold [Shift] while measuring for a straight line or a square. Click a value to copy it."
+  },
+  "version": {
+    "message": "Version $1"
+  },
+  "measuring": {
+    "message": "Measuring is on: drag across the page to measure an area. Esc turns it off."
+  },
+  "notMeasuring": {
+    "message": "Measuring is off."
+  },
+  "elementMode": {
+    "message": "Point at an element; click to pin it. Esc turns it off."
+  },
+  "noAccess": {
+    "message": "Without access to websites no rulers can be drawn. Click Rulers on/off again and allow access."
+  },
+  "noRulers": {
+    "message": "Turn the rulers on first."
+  },
+  "stale": {
+    "message": "This page still runs an older version of the rulers. Click Rulers on/off to update."
+  },
+  "noPointer": {
+    "message": "Move the mouse over the page and try again."
+  },
+  "copied": {
+    "message": "Copied: $1"
+  },
+  "copyFailed": {
+    "message": "Copying failed. ($1)"
+  },
+  "gaps": {
+    "message": "between $1"
+  },
+  "pageFailed": {
+    "message": "Rulers cannot be drawn here. Open a normal web page and try again. ($1)"
+  },
+  "rulersOff": {
+    "message": "The rulers are off."
+  },
+  "rulersOn": {
+    "message": "The rulers are on."
+  },
+  "rulersUpdated": {
+    "message": "The rulers were updated to version $1 and are on."
+  },
+  "followOn": {
+    "message": "The rulers follow scrolling."
+  },
+  "followOff": {
+    "message": "Everything stays in place on screen, even when you scroll."
+  },
+  "guideFailed": {
+    "message": "Could not place the guide. ($1)"
+  }
+}

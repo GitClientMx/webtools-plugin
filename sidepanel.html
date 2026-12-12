@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Liniaalmetingen</title>
+  <title data-i18n="appName"></title>
   <style>
     :root { color-scheme: light; --bg: #f4f5fb; --card: #fff; --line: #e0e3f2; --edge: #c5cae8; --text: #1b1f3b; --muted: #5a6080; --accent: #4654d6; --accent-dark: #24328c; }
     * { box-sizing: border-box; }
@@ -50,50 +50,50 @@
 <body>
   <header>
     <img src="icons/icon48.png" alt="" width="36" height="36">
-    <h1>Liniaalmetingen</h1>
+    <h1 data-i18n="appName"></h1>
   </header>
   <div class="actions">
     <button id="toggle" type="button" aria-pressed="false">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 3h18v5H8v13H3z"/><path d="M12 3v3M16 3v2M3 12h3M3 16h2"/></svg>
-      Linialen aan/uit
+      <span data-i18n="rulersButton"></span>
     </button>
     <button id="measure" type="button" aria-pressed="false">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="1" stroke-dasharray="3 2"/><path d="M4 5l16 14"/></svg>
-      Meten aan/uit
+      <span data-i18n="measureButton"></span>
     </button>
     <button id="element" type="button" aria-pressed="false">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="1" stroke-dasharray="3 2"/><rect x="8" y="8" width="8" height="8"/></svg>
-      Element meten
+      <span data-i18n="elementButton"></span>
     </button>
   </div>
-  <label id="followLabel" class="card">Linialen scrollen mee <input id="follow" type="checkbox" checked></label>
-  <p id="status" class="status" role="status">De linialen worden getekend op de actieve pagina. Zet daarna het meten aan en sleep over de pagina.</p>
+  <label id="followLabel" class="card"><span data-i18n="follow"></span> <input id="follow" type="checkbox" checked></label>
+  <p id="status" class="status" role="status" data-i18n="intro"></p>
   <section class="card">
-    <div class="heading"><h2>Meting</h2><button id="copySize" class="copy" type="button" disabled>Kopiëren</button></div>
+    <div class="heading"><h2 data-i18n="measurement"></h2><button id="copySize" class="copy" type="button" disabled data-i18n="copyButton"></button></div>
     <dl class="sizes">
-      <div><dt>Breedte</dt><dd><span id="width">–</span> <small>px</small></dd></div>
-      <div><dt>Hoogte</dt><dd><span id="height">–</span> <small>px</small></dd></div>
+      <div><dt data-i18n="widthLabel"></dt><dd><span id="width">–</span> <small>px</small></dd></div>
+      <div><dt data-i18n="heightLabel"></dt><dd><span id="height">–</span> <small>px</small></dd></div>
     </dl>
     <dl class="points">
-      <div><dt>Begin</dt><dd id="from">–</dd></div>
-      <div><dt>Eind</dt><dd id="to">–</dd></div>
+      <div><dt data-i18n="startLabel"></dt><dd id="from">–</dd></div>
+      <div><dt data-i18n="endLabel"></dt><dd id="to">–</dd></div>
     </dl>
   </section>
   <section id="elementCard" class="card" hidden>
-    <div class="heading"><h2>Element</h2><button id="copyElement" class="copy" type="button">Kopiëren</button></div>
+    <div class="heading"><h2 data-i18n="elementTitle"></h2><button id="copyElement" class="copy" type="button" data-i18n="copyButton"></button></div>
     <p id="elementName"></p>
     <dl class="points">
-      <div><dt>Afmeting</dt><dd id="elementSize">–</dd></div>
-      <div><dt>Marge (boven rechts onder links)</dt><dd id="elementMargin">–</dd></div>
-      <div><dt>Padding (boven rechts onder links)</dt><dd id="elementPadding">–</dd></div>
+      <div><dt data-i18n="sizeLabel"></dt><dd id="elementSize">–</dd></div>
+      <div><dt data-i18n="marginLabel"></dt><dd id="elementMargin">–</dd></div>
+      <div><dt data-i18n="paddingLabel"></dt><dd id="elementPadding">–</dd></div>
     </dl>
   </section>
   <section id="guideList" class="card" hidden>
-    <h2>Hulplijnen</h2>
-    <dl class="guides"><dt>Horizontaal</dt><dd id="horizontal">–</dd></dl>
-    <dl class="guides"><dt>Verticaal</dt><dd id="vertical">–</dd></dl>
+    <h2 data-i18n="guidesTitle"></h2>
+    <dl class="guides"><dt data-i18n="horizontalLabel"></dt><dd id="horizontal">–</dd></dl>
+    <dl class="guides"><dt data-i18n="verticalLabel"></dt><dd id="vertical">–</dd></dl>
   </section>
-  <p id="hint">Hulplijnen: beweeg de muis over de pagina en druk op <kbd>H</kbd> (horizontaal) of <kbd>V</kbd> (verticaal), of sleep ze vanaf een liniaal. Verslepen kan ook; terug op de liniaal haalt de lijn weg en <kbd>C</kbd> wist ze allemaal. Houd <kbd>Shift</kbd> ingedrukt tijdens het meten voor een rechte lijn of een vierkant. Klik op een waarde om die te kopiëren.</p>
+  <p id="hint" data-i18n="hint"></p>
   <p id="version"></p>
   <script src="sidepanel.js"></script>
 </body>
