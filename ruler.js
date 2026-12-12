@@ -547,7 +547,7 @@
   window.addEventListener('mouseup', onUp, true);
   window.addEventListener('keydown', onKey, true);
   document.documentElement.addEventListener('mouseleave', onLeave);
-  window[KEY] = { remove, toggleMeasure, guideKey, setFollow, getGuides, version: VERSION };
+  window[KEY] = { remove, toggleMeasure, guideKey, setFollow, getGuides, isMeasuring: () => measuring, version: VERSION };
 
   return true;
 })();

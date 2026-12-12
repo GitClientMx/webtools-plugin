@@ -5,42 +5,76 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>webtools-plugin</title>
   <style>
-    body { font: 14px/1.5 system-ui, sans-serif; margin: 16px; }
-    h1 { font-size: 18px; margin: 0 0 12px; }
-    button { font: inherit; padding: 6px 12px; cursor: pointer; }
-    #followLabel { display: block; margin-top: 12px; cursor: pointer; }
-    #status { margin-top: 12px; color: #444; }
-    #hint { margin-top: 12px; color: #444; font-size: 13px; }
-    #version { margin-top: 24px; color: #888; font-size: 12px; }
-    dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 12px 0 0; }
-    #guideList[hidden] { display: none; }
-    dt { color: #444; }
-    dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+    :root { color-scheme: light; --bg: #f4f5fb; --card: #fff; --line: #e0e3f2; --edge: #c5cae8; --text: #1b1f3b; --muted: #5a6080; --accent: #4654d6; --accent-dark: #24328c; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; padding: 16px; display: flex; flex-direction: column; gap: 12px; background: var(--bg); color: var(--text); font: 14px/1.5 'Segoe UI', system-ui, sans-serif; }
+    [hidden] { display: none !important; }
+    h1, h2, p, dl, dd { margin: 0; }
+    h1 { font-size: 18px; }
+    h2 { font-size: 12px; font-weight: 600; color: var(--muted); }
+    header { display: flex; align-items: center; gap: 10px; }
+    .actions { display: flex; gap: 10px; }
+    button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 8px; border: 1px solid var(--edge); border-radius: 12px; background: var(--card); color: var(--accent-dark); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+    button:hover { border-color: var(--accent); }
+    button[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button:focus-visible, input:focus-visible { outline: 2px solid var(--accent-dark); outline-offset: 2px; }
+    .card { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+    #followLabel { flex-direction: row; align-items: center; justify-content: space-between; padding-block: 10px; cursor: pointer; }
+    #follow { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+    .status { display: flex; gap: 8px; padding: 10px 12px; border-radius: 10px; background: #e7e9fb; color: var(--accent-dark); font-size: 13px; }
+    .status::before { content: ''; flex: none; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: var(--accent); }
+    .sizes { display: flex; gap: 12px; }
+    .sizes div { flex: 1; }
+    .sizes dt { font-size: 12px; color: var(--muted); }
+    .sizes dd { font-size: 30px; line-height: 1.1; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .sizes small { font-size: 13px; font-weight: 400; color: var(--muted); }
+    .points { padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; }
+    .points div { display: flex; justify-content: space-between; }
+    .points dt { color: var(--muted); }
+    .points dd { font-weight: 600; font-variant-numeric: tabular-nums; }
+    .guides { display: flex; gap: 8px; }
+    .guides dt { width: 84px; flex: none; font-size: 13px; color: var(--muted); }
+    .guides dd { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip { padding: 1px 10px; border-radius: 999px; background: #fdeaf5; color: #a8126f; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    #hint { font-size: 12px; line-height: 1.7; color: #4c5270; }
+    kbd { display: inline-block; min-width: 18px; padding: 0 4px; border: 1px solid var(--edge); border-bottom-width: 2px; border-radius: 5px; background: var(--card); color: var(--accent-dark); font: 600 11px/16px 'Segoe UI', system-ui, sans-serif; text-align: center; }
+    #version { margin-top: auto; font-size: 11px; color: var(--muted); }
   </style>
 </head>
 <body>
-  <h1>webtools-plugin</h1>
-  <button id="toggle" type="button">Linealen aan/uit</button>
-  <button id="measure" type="button">Meten aan/uit</button>
-  <label id="followLabel"><input id="follow" type="checkbox" checked> Linealen scrollen mee</label>
-  <p id="status">De linealen worden getekend op de actieve pagina. Zet daarna het meten aan en sleep over de pagina.</p>
+  <header>
+    <img src="icons/icon48.png" alt="" width="36" height="36">
+    <h1>webtools-plugin</h1>
+  </header>
+  <div class="actions">
+    <button id="toggle" type="button" aria-pressed="false">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 3h18v5H8v13H3z"/><path d="M12 3v3M16 3v2M3 12h3M3 16h2"/></svg>
+      Linealen aan/uit
+    </button>
+    <button id="measure" type="button" aria-pressed="false">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="1" stroke-dasharray="3 2"/><path d="M4 5l16 14"/></svg>
+      Meten aan/uit
+    </button>
+  </div>
+  <label id="followLabel" class="card">Linealen scrollen mee <input id="follow" type="checkbox" checked></label>
+  <p id="status" class="status" role="status">De linealen worden getekend op de actieve pagina. Zet daarna het meten aan en sleep over de pagina.</p>
+  <section class="card">
+    <h2>Meting</h2>
+    <dl class="sizes">
+      <div><dt>Breedte</dt><dd><span id="width">–</span> <small>px</small></dd></div>
+      <div><dt>Hoogte</dt><dd><span id="height">–</span> <small>px</small></dd></div>
+    </dl>
+    <dl class="points">
+      <div><dt>Begin</dt><dd id="from">–</dd></div>
+      <div><dt>Eind</dt><dd id="to">–</dd></div>
+    </dl>
+  </section>
+  <section id="guideList" class="card" hidden>
+    <h2>Hulplijnen</h2>
+    <dl class="guides"><dt>Horizontaal</dt><dd id="horizontal">–</dd></dl>
+    <dl class="guides"><dt>Verticaal</dt><dd id="vertical">–</dd></dl>
+  </section>
   <p id="hint">Hulplijnen: beweeg de muis over de pagina en druk op <kbd>H</kbd> (horizontaal) of <kbd>V</kbd> (verticaal). Nog een keer op dezelfde plek haalt de lijn weg, <kbd>C</kbd> wist ze allemaal. Dit werkt ook direct na een klik op een knop hier.</p>
-  <dl id="guideList" hidden>
-    <dt>Horizontaal</dt>
-    <dd id="horizontal">–</dd>
-    <dt>Verticaal</dt>
-    <dd id="vertical">–</dd>
-  </dl>
-  <dl id="result" hidden>
-    <dt>Begin</dt>
-    <dd id="from">–</dd>
-    <dt>Eind</dt>
-    <dd id="to">–</dd>
-    <dt>Breedte</dt>
-    <dd id="width">–</dd>
-    <dt>Hoogte</dt>
-    <dd id="height">–</dd>
-  </dl>
   <p id="version"></p>
   <script src="sidepanel.js"></script>
 </body>

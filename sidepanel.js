@@ -1,7 +1,6 @@
 const rulersButton = document.getElementById('toggle');
 const measureButton = document.getElementById('measure');
 const status = document.getElementById('status');
-const result = document.getElementById('result');
 const widthValue = document.getElementById('width');
 const heightValue = document.getElementById('height');
 const fromValue = document.getElementById('from');
@@ -93,12 +92,12 @@ function pageSetFollow(follow, version) {
   return 'done';
 }
 
-// Leest de hulplijnen van de pagina; null zonder linealen of bij een oudere versie.
-function pageGetGuides(version) {
+// Leest de stand van de linealen op de pagina; null zonder linealen of bij een oudere versie.
+function pageGetState(version) {
 
   const rulers = window.__webtoolsRulers;
 
-  return rulers && rulers.version === version ? rulers.getGuides() : null;
+  return rulers && rulers.version === version ? { measuring: rulers.isMeasuring(), guides: rulers.getGuides() } : null;
 }
 
 // Geeft het actieve tabblad van het venster waarin dit zijpaneel openstaat.
@@ -109,27 +108,44 @@ async function activeTab() {
   return tab;
 }
 
-// Toont de hulplijnen van het actieve tabblad. We lezen ze steeds uit de pagina zelf, zodat de lijst ook klopt na het
-// wisselen van tabblad, het herladen van de pagina of het opnieuw openen van het paneel.
-async function refreshGuides() {
+// Toont per hulplijn een label met de positie.
+function showGuides(element, values) {
 
-  let guides = null;
+  const chips = values.map((value) => {
+    const chip = document.createElement('span');
+
+    chip.className = 'chip';
+    chip.textContent = `${value} px`;
+
+    return chip;
+  });
+
+  element.replaceChildren(...(chips.length > 0 ? chips : ['–']));
+}
+
+// Toont of linealen en meten aan staan, en de hulplijnen van het actieve tabblad. We lezen de stand steeds uit de pagina zelf, zodat
+// die ook klopt na het wisselen van tabblad, het herladen van de pagina of het opnieuw openen van het paneel.
+async function refreshState() {
+
+  let state = null;
 
   try {
     const tab = await activeTab();
-    const [injection] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: pageGetGuides, args: [VERSION] });
+    const [injection] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: pageGetState, args: [VERSION] });
 
-    guides = injection.result;
+    state = injection.result;
   } catch (error) {
-    // Op een pagina waar extensies niet mogen komen zijn er geen hulplijnen.
-    console.debug('Hulplijnen niet gelezen:', error);
+    // Op een pagina waar extensies niet mogen komen zijn er geen linealen.
+    console.debug('Stand van de linealen niet gelezen:', error);
   }
 
-  const format = (values) => values.map((value) => `${value} px`).join(', ') || '–';
+  const guides = state?.guides ?? { horizontal: [], vertical: [] };
 
-  guideList.hidden = !guides || (guides.horizontal.length === 0 && guides.vertical.length === 0);
-  horizontalValue.textContent = format(guides?.horizontal ?? []);
-  verticalValue.textContent = format(guides?.vertical ?? []);
+  rulersButton.setAttribute('aria-pressed', String(state !== null));
+  measureButton.setAttribute('aria-pressed', String(state?.measuring ?? false));
+  guideList.hidden = guides.horizontal.length === 0 && guides.vertical.length === 0;
+  showGuides(horizontalValue, guides.horizontal);
+  showGuides(verticalValue, guides.vertical);
 }
 
 // Dit gebeurt op pagina's waar extensies niet mogen komen (zoals edge://) of als er geen toegang is tot dit tabblad.
@@ -162,6 +178,8 @@ async function toggleRulers() {
   } catch (error) {
     showFailure(error);
   }
+
+  await refreshState();
 }
 
 // Bewaart de keuze en past die toe op de linealen die er al staan. Staan ze uit, dan geldt de keuze zodra je ze aanzet.
@@ -232,13 +250,13 @@ chrome.runtime.onMessage.addListener((message) => {
   if (message.type === 'webtools-measure') {
     fromValue.textContent = `X ${message.from.x} · Y ${message.from.y}`;
     toValue.textContent = `X ${message.to.x} · Y ${message.to.y}`;
-    widthValue.textContent = `${message.width} px`;
-    heightValue.textContent = `${message.height} px`;
-    result.hidden = false;
+    widthValue.textContent = message.width;
+    heightValue.textContent = message.height;
   } else if (message.type === 'webtools-guides') {
-    refreshGuides();
+    refreshState();
   } else if (message.type === 'webtools-measure-state') {
     status.textContent = message.active ? MEASURING : NOT_MEASURING;
+    refreshState();
   }
 });
 
@@ -255,10 +273,10 @@ document.addEventListener('keydown', (event) => {
 rulersButton.addEventListener('click', toggleRulers);
 measureButton.addEventListener('click', toggleMeasure);
 followBox.addEventListener('change', changeFollow);
-chrome.tabs.onActivated.addListener(refreshGuides);
+chrome.tabs.onActivated.addListener(refreshState);
 chrome.tabs.onUpdated.addListener((tabId, change) => {
   if (change.status === 'complete') {
-    refreshGuides();
+    refreshState();
   }
 });
-refreshGuides();
+refreshState();
